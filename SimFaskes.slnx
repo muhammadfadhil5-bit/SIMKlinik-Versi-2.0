@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/SimFaskes.Api/SimFaskes.Api.csproj" />
+  </Folder>
+</Solution>

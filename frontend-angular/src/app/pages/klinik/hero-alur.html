@@ -1,0 +1,170 @@
+<section class="relative overflow-hidden bg-[#f1f7f6] flex flex-col lg:block lg:h-svh lg:min-h-[700px]" aria-label="Alur pelayanan klinik">
+  <!-- Peta: di HP berupa blok di atas teks, di layar lebar memenuhi seluruh latar hero. -->
+  <div class="order-1 relative h-[50svh] min-h-[300px] mt-[4.5rem] lg:mt-0 lg:absolute lg:inset-0 lg:h-auto">
+    @if (modeVideo) {
+      <!-- Perbandingan: video rekaman dari Blender. Isinya tetap, jadi pasien di video adalah pasien contoh. -->
+      <video #video class="absolute inset-0 size-full object-cover object-[72%_50%] lg:object-center" src="/3d/tur-klinik.mp4" poster="/3d/tur-klinik.jpg"
+        autoplay muted loop playsinline (timeupdate)="saatVideo()" aria-hidden="true"></video>
+    } @else if (tingkat !== '2d') {
+      <!-- Poster gedung (render Blender, sudut sama dengan kamera pembuka) tampil seketika, lalu memudar digantikan
+           scene 3D setelah model .glb selesai dimuat. Buat ulang dengan aset-3d/render_poster.py.
+           Layar lebar: object-contain, sama dengan kamera 3D yang mundur di layar selain 16:9 (latar poster sewarna hero). -->
+      <img src="/3d/klinik-poster.jpg" alt="" aria-hidden="true" fetchpriority="high" decoding="async"
+        class="absolute inset-0 size-full object-cover object-[78%_50%] lg:object-contain lg:object-center transition-opacity duration-700"
+        [class.opacity-0]="siap3d()" />
+      <canvas #kanvas class="absolute inset-0 size-full transition-opacity duration-700" [class.opacity-0]="!siap3d()" aria-hidden="true"></canvas>
+    } @else {
+      <!-- Denah 2D: hanya untuk perangkat tanpa 3D (HP sangat lemah, hemat data, tanpa WebGL, kurangi gerakan). -->
+      <svg [attr.viewBox]="viewBox" class="absolute inset-0 size-full p-3 lg:left-[40%] lg:w-[58%] lg:py-24 transition-opacity duration-700"
+        role="img" [attr.aria-label]="ringkasanAria">
+        <rect [attr.x]="-1.4" [attr.y]="4" [attr.width]="lebar + 2.8" height="3" fill="#dcecea" />
+        @for (r of ruang; track r.id) {
+          <g class="cursor-pointer" (click)="pilihRuang(r.id)">
+            <rect [attr.x]="r.x + 0.08" [attr.y]="r.z + 0.08" [attr.width]="r.w - 0.16" [attr.height]="r.d - 0.16" rx="0.3"
+              [attr.fill]="r.warna" [attr.stroke]="langkahAktif().ruangId === r.id ? '#047d78' : '#ffffff'"
+              [attr.stroke-width]="langkahAktif().ruangId === r.id ? 0.16 : 0.1" />
+            <text [attr.x]="r.x + 0.35" [attr.y]="r.z < 6 ? r.z + 0.8 : r.z + r.d - 0.4" font-size="0.5" font-weight="700" fill="#1c1917">
+              {{ r.nomor ? r.nomor + '. ' : '' }}{{ r.singkat }}
+            </text>
+          </g>
+        }
+        @for (p of penempatan(); track p.kunci) {
+          <g class="transition-transform duration-[1200ms] ease-in-out motion-reduce:transition-none"
+            [style.transform]="'translate(' + p.slot.x + 'px,' + p.slot.z + 'px)'">
+            @if (p.milik) { <circle r="0.48" fill="none" stroke="#03635f" stroke-width="0.12" /> }
+            <circle [attr.r]="p.milik || p.pemandu ? 0.34 : 0.27" [attr.fill]="p.milik ? '#03635f' : p.pemandu ? '#047d78' : warna(p.urutanPoli)"
+              stroke="#fff" [attr.stroke-width]="p.pemandu ? 0.12 : 0.06" />
+          </g>
+        }
+      </svg>
+    }
+  </div>
+
+  <!-- Gradasi kiri supaya teks tetap terbaca di atas scene (layar lebar). -->
+  <div class="hidden lg:block absolute inset-y-0 left-0 w-[56%] bg-gradient-to-r from-[#f1f7f6] via-[#f1f7f6]/90 to-transparent pointer-events-none" aria-hidden="true"></div>
+
+  <!-- Teks dan kartu data asli -->
+  <!-- Kolom teks: judul dua baris yang masing-masing utuh (tidak pecah), deskripsi, lalu kartu yang lapang.
+       Lebar kolom = jarak kiri (rata dengan isi halaman) + lebar isi. Lebar isi selalu cukup untuk baris judul terpanjang
+       (±10,4 x ukuran huruf, mis. "di Gedung yang Sama.") karena ukuran judul ikut lebar layar (3,6vw, maks. 52 px).
+       Boleh sedikit menimpa scene 3D (ada gradasi), tapi tidak sampai menutupi bar langkah di bawah. -->
+  <div class="order-3 relative lg:absolute lg:inset-y-0 lg:left-0 lg:w-[calc(max(1.5rem,calc((100vw-80rem)/2+1.5rem))+min(35rem,calc(38vw+2rem)))]
+              px-4 sm:px-6 lg:pl-[max(1.5rem,calc((100vw-80rem)/2+1.5rem))] lg:pr-0 flex flex-col justify-center pt-5 lg:pt-20 pb-6 lg:pb-24">
+    @let l = langkahAktif();
+    <p class="text-[10px] font-bold uppercase tracking-[0.3em] text-base-content/60">{{ l.id === 'ikhtisar' ? cabang().nama : l.kicker }}</p>
+    <!-- Satu headline, dua baris yang masing-masing utuh: hitam lalu oranye. -->
+    <h1 class="text-[clamp(1.75rem,8.4vw,2.5rem)] lg:text-[clamp(2rem,3.6vw,3.25rem)] leading-[1.06] font-extrabold tracking-[-0.03em] mt-3">
+      <span class="block whitespace-nowrap">{{ l.judul }}</span>
+      <span class="block whitespace-nowrap text-accent">{{ l.aksen }}</span>
+    </h1>
+    <p class="text-sm xl:text-[15px] leading-relaxed text-base-content/75 mt-4 max-w-[26rem] text-pretty">{{ l.teks }}</p>
+
+    <div class="mt-6 max-w-[26rem] bg-base-100/95 rounded-3xl shadow-xl shadow-black/5 p-4 sm:p-5">
+      @switch (l.id) {
+        @case ('ikhtisar') {
+          <!-- Diisi halaman klinik: pencarian jadwal, cek antrean, dan angka ringkas. -->
+          <ng-content />
+        }
+        @case ('tunggu') {
+          <p class="text-xs font-bold text-base-content/70">Antrean hari ini · {{ cabang().nama }}</p>
+          <ul class="divide-y divide-base-300 mt-1">
+            @for (p of antreanPoli(); track p.poliId) {
+              <li class="py-1.5 flex items-center justify-between gap-3 text-sm">
+                <span class="font-semibold">{{ p.nama }}</span>
+                <span class="text-right">
+                  <span class="block font-extrabold tabular-nums">{{ p.sedangDilayani ?? p.sudahSampai ?? 'Belum mulai' }}</span>
+                  <span class="block text-xs text-base-content/65">{{ p.menunggu }} menunggu</span>
+                </span>
+              </li>
+            } @empty {
+              <li class="py-2 text-sm text-base-content/70">Data antrean belum tersedia.</li>
+            }
+          </ul>
+          <a [routerLink]="['/cabang', cabang().kode]" class="btn btn-primary btn-sm w-full rounded-full mt-2.5">Ambil nomor lewat Buat Janji</a>
+        }
+        @case ('triage') {
+          <p class="text-xs font-bold text-base-content/70">Yang dicatat perawat</p>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            @for (x of ['Tensi', 'Nadi', 'Suhu', 'Berat badan', 'Alergi', 'Keluhan']; track x) {
+              <span class="badge badge-sm bg-base-200 border-0">{{ x }}</span>
+            }
+          </div>
+        }
+        @case ('dokter') {
+          <p class="text-xs font-bold text-base-content/70">Dokter praktik hari ini</p>
+          <ul class="mt-1.5 space-y-1.5">
+            @for (d of dokterHariIni(); track d.id) {
+              <li class="flex justify-between gap-3 text-sm">
+                <span><span class="font-semibold">{{ d.nama }}</span> <span class="text-base-content/65">· {{ d.poli }}</span></span>
+                <span class="tabular-nums text-base-content/70 whitespace-nowrap">{{ d.jamText }}</span>
+              </li>
+            } @empty {
+              <li class="text-sm text-base-content/70">Tidak ada jadwal dokter hari ini.</li>
+            }
+          </ul>
+        }
+        @case ('lab') {
+          <p class="text-xs font-bold text-base-content/70">Pemeriksaan yang tersedia</p>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            @for (x of lab; track x.id) { <span class="badge badge-sm bg-base-200 border-0">{{ x.nama }}</span> }
+          </div>
+        }
+        @case ('kasir') {
+          <p class="text-xs font-bold text-base-content/70">Cara bayar</p>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            @for (x of ['BPJS Kesehatan', 'Asuransi swasta', 'Tunai', 'QRIS', 'Kartu debit']; track x) {
+              <span class="badge badge-sm bg-base-200 border-0">{{ x }}</span>
+            }
+          </div>
+          <a routerLink="/cabang/apotek-1" class="link text-sm mt-3 inline-block">Butuh obat lain? Pesan di apotek kami</a>
+        }
+      }
+    </div>
+
+    <!-- Tiket sendiri (tidak tersedia di mode video, karena isi video tetap) -->
+    @if (modeVideo) {
+      <p class="text-xs text-base-content/70 mt-3 max-w-[26rem]">Mode video rekaman: orang di video adalah pasien contoh. Angka di kartu tetap data asli hari ini.</p>
+    }
+    <div class="max-w-[26rem] mt-3 flex flex-wrap items-center gap-2" [class.hidden]="modeVideo">
+      <form class="flex gap-1.5 flex-1 min-w-[14rem]" (ngSubmit)="sorot()">
+        <input class="input input-sm h-9 rounded-full flex-1 min-w-0 uppercase bg-base-100" name="tiket" placeholder="Nomor tiket, misal A-012"
+          [ngModel]="isiTiket()" (ngModelChange)="isiTiket.set($event)" aria-label="Nomor tiket Anda" />
+        <button type="submit" class="btn btn-sm h-9 btn-primary rounded-full px-4">Cari saya</button>
+      </form>
+    </div>
+    @if (pesanTiket()) { <p class="text-xs text-base-content/75 mt-1.5 max-w-[26rem]" aria-live="polite">{{ pesanTiket() }}</p> }
+  </div>
+
+  <!-- Bar langkah tur -->
+  <!-- Di HP bar ini tepat di bawah peta, di layar lebar menempel di dasar hero. -->
+  <div class="order-2 relative lg:absolute inset-x-0 bottom-0 px-4 sm:px-6 pt-3 lg:pt-0 pb-1 lg:pb-5">
+    <div class="max-w-7xl mx-auto flex items-end gap-3">
+      <ol #barLangkah class="flex-1 grid grid-flow-col auto-cols-[minmax(5.5rem,1fr)] gap-3 overflow-x-auto pb-1" aria-label="Langkah alur pelayanan">
+        @for (t of tur; track t.id; let i = $index) {
+          <li>
+            <button type="button" class="w-full text-left cursor-pointer group" (click)="keLangkah(i)" [attr.aria-current]="i === langkah() ? 'step' : null">
+              <span class="block text-[11px] font-bold tabular-nums" [class]="i === langkah() ? 'text-accent' : 'text-base-content/50'">0{{ i + 1 }}</span>
+              <span class="block text-xs font-semibold truncate" [class]="i === langkah() ? '' : 'text-base-content/65 group-hover:text-base-content'">{{ t.label }}</span>
+              <span class="block h-0.5 mt-1.5 bg-base-content/15 rounded-full overflow-hidden">
+                @if (i < langkah()) {
+                  <span class="block h-full w-full bg-accent"></span>
+                } @else if (i === langkah()) {
+                  @for (k of [langkah()]; track k) {
+                    <span class="block h-full bg-accent" [style.width]="jeda() ? '100%' : null"
+                      [style.animation]="jeda() ? 'none' : 'isi-langkah ' + durasi(i) + 'ms linear forwards'"></span>
+                  }
+                }
+              </span>
+            </button>
+          </li>
+        }
+      </ol>
+      <button type="button" class="btn btn-ghost btn-sm btn-circle" (click)="putarJeda()" [attr.aria-label]="jeda() ? 'Putar tur' : 'Jeda tur'">
+        <lucide-icon [img]="jeda() ? ikon.Play : ikon.Pause" class="size-4" />
+      </button>
+      <button type="button" class="btn btn-ghost btn-sm hidden sm:inline-flex" (click)="lewati()">
+        Lewati <lucide-icon [img]="ikon.ChevronDown" class="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+</section>

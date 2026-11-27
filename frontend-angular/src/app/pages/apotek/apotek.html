@@ -1,0 +1,441 @@
+<div data-theme="simfaskes-portal" class="bg-base-200 min-h-screen">
+  <header class="sticky top-3 z-40 px-3 sm:px-6">
+    <div class="max-w-6xl mx-auto h-14 pl-4 sm:pl-5 pr-2 bg-base-100/95 backdrop-blur rounded-full shadow-lg shadow-black/5 flex items-center gap-4">
+      <app-logo />
+      <nav class="hidden md:flex gap-7 text-sm font-semibold mx-auto" aria-label="Navigasi apotek">
+        <a routerLink="/" fragment="cabang" class="hover:text-accent transition-colors">Semua Cabang</a>
+        <a [routerLink]="[]" fragment="katalog" class="hover:text-accent transition-colors">Katalog</a>
+        <a [routerLink]="[]" fragment="cara-pesan" class="hover:text-accent transition-colors">Cara Pesan</a>
+        <a routerLink="/apotek/lacak" class="hover:text-accent transition-colors">Lacak Pesanan</a>
+      </nav>
+      <button type="button" class="btn btn-primary btn-sm h-10 px-4 rounded-full ml-auto md:ml-0" [disabled]="!jumlahBarang()" (click)="bukaCheckout()">
+        <lucide-icon [img]="ikon.ShoppingBag" class="size-4 text-secondary" aria-hidden="true" />
+        Keranjang
+        @for (n of jumlahBarang() ? [jumlahBarang()] : []; track n) { <span class="badge badge-sm badge-secondary pantul">{{ n }}</span> }
+      </button>
+      <app-menu-hp [tautan]="menu" sembunyi="md:hidden" class="-ml-2" />
+    </div>
+  </header>
+
+  <!-- Pembuka: toko apotek 3D memenuhi latar (seperti beranda dan halaman klinik), teks di kiri.
+       Di layar lebar mengisi satu layar penuh; katalog baru terlihat setelah digulir. -->
+  <section class="relative overflow-hidden flex flex-col lg:block lg:-mt-14 lg:min-h-svh">
+    <!-- HP: gambar di atas teks. Layar lebar: memenuhi latar hero, isi digeser ke kanan teks. -->
+    <div class="order-1 relative h-[42svh] min-h-[250px] lg:absolute lg:inset-0 lg:h-auto" aria-hidden="true">
+      <img src="/3d/apotek-poster.jpg" alt="" fetchpriority="high" decoding="async"
+        class="absolute inset-0 size-full object-cover object-[70%_50%] lg:object-center transition-opacity duration-700"
+        [class.opacity-0]="siap3d()" />
+      @if (tingkat !== '2d') {
+        <canvas #kanvas class="absolute inset-0 size-full transition-opacity duration-700" [class.opacity-0]="!siap3d()"></canvas>
+      }
+    </div>
+    <div class="hidden lg:block absolute inset-y-0 left-0 w-[58%] bg-gradient-to-r from-base-200 from-40% via-base-200/80 to-transparent pointer-events-none" aria-hidden="true"></div>
+    <div class="order-2 relative w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-10 lg:pt-28 lg:pb-8 lg:min-h-svh flex flex-col">
+      <div class="flex-1 flex items-center">
+        <div class="lg:max-w-[34rem]">
+            <p class="text-xs font-bold uppercase tracking-[0.2em] text-base-content/70">{{ cabang().nama }} · {{ cabang().layanan }}</p>
+            <h1 class="text-[2.15rem] min-[400px]:text-4xl sm:text-5xl font-extrabold tracking-tight mt-3 max-w-2xl text-balance">
+              Pesan Obat Online.
+              <span class="block text-accent">Ambil atau Pakai Ojol.</span>
+            </h1>
+            <p class="text-base-content/75 mt-4 max-w-xl">
+              Pilih obat dari katalog, lalu ambil sendiri di apotek atau pesan ojol untuk menjemputkan obat ke rumah Anda.
+              Obat keras cukup lampirkan foto resep dokter, apoteker kami yang memeriksa.
+            </p>
+            <ul class="flex flex-wrap gap-2 mt-5 text-sm">
+              <li class="inline-flex items-center gap-2 bg-base-100 rounded-full px-3.5 py-2"><lucide-icon [img]="ikon.MapPin" class="size-4 text-accent" aria-hidden="true" />{{ cabang().alamat }}</li>
+              <li class="inline-flex items-center gap-2 bg-base-100 rounded-full px-3.5 py-2"><lucide-icon [img]="ikon.Clock" class="size-4 text-accent" aria-hidden="true" />{{ cabang().jamBuka }}</li>
+              <li class="inline-flex items-center gap-2 bg-base-100 rounded-full px-3.5 py-2"><lucide-icon [img]="ikon.Phone" class="size-4 text-accent" aria-hidden="true" />{{ cabang().telepon }}</li>
+            </ul>
+            <a [routerLink]="[]" fragment="katalog" class="btn btn-primary rounded-full h-12 px-6 mt-6">
+              Lihat katalog obat <lucide-icon [img]="ikon.ArrowDown" class="size-4 text-secondary" aria-hidden="true" />
+            </a>
+        </div>
+      </div>
+
+      <!-- Keunggulan -->
+      <ul class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mt-8 text-sm relative">
+        @for (u of keunggulan; track u.judul; let i = $index) {
+          <li appMuncul [jeda]="i * 80" class="bg-base-100 rounded-box p-3 sm:p-4 flex items-center gap-3">
+            <span class="size-10 shrink-0 rounded-full bg-secondary/15 text-accent grid place-items-center"><lucide-icon [img]="u.ikon" class="size-5" aria-hidden="true" /></span>
+            <span class="min-w-0"><span class="block font-bold leading-tight">{{ u.judul }}</span><span class="block text-xs text-base-content/65 leading-snug mt-0.5">{{ u.ket }}</span></span>
+          </li>
+        }
+      </ul>
+    </div>
+  </section>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-10 pb-28 lg:pb-16">
+
+    <div class="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
+      <!-- Katalog -->
+      <section id="katalog" aria-labelledby="judul-katalog" class="scroll-mt-24 min-w-0">
+        <h2 id="judul-katalog" class="sr-only">Katalog obat</h2>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <label class="input w-full sm:flex-1 rounded-full bg-base-100 border-base-300">
+            <lucide-icon [img]="ikon.Search" class="size-4 opacity-60" aria-hidden="true" />
+            <input type="search" placeholder="Cari obat, misalnya paracetamol atau maag" [ngModel]="cari()" (ngModelChange)="cari.set($event)" aria-label="Cari obat" />
+          </label>
+          <select class="select sm:w-48 rounded-full bg-base-100 border-base-300" aria-label="Urutkan" [ngModel]="urutan()" (ngModelChange)="urutan.set($event)">
+            <option value="awal">Urutkan: Bawaan</option>
+            <option value="murah">Harga terendah</option>
+            <option value="mahal">Harga tertinggi</option>
+            <option value="nama">Nama A–Z</option>
+          </select>
+        </div>
+        <div class="flex gap-2 overflow-x-auto mt-3 pb-1 [scrollbar-width:none]" role="group" aria-label="Golongan obat">
+          @for (k of daftarKategori; track k.id) {
+            @let info = kategoriInfo[k.id];
+            <button type="button" class="btn btn-sm rounded-full whitespace-nowrap gap-1.5" [class]="kategori() === k.id ? 'btn-primary' : 'bg-base-100 border-base-300'"
+              [attr.aria-pressed]="kategori() === k.id" (click)="kategori.set(k.id)">
+              @if (info) { <span class="size-2.5 rounded-full ring-2 ring-base-100" [class]="info.titik" aria-hidden="true"></span> }
+              {{ k.label }}
+              @if (jumlahPerKategori()[k.id]) { <span class="opacity-60 font-normal tabular-nums">{{ jumlahPerKategori()[k.id] }}</span> }
+            </button>
+          }
+        </div>
+
+        @switch (status()) {
+          @case ('memuat') {
+            <ul class="grid grid-cols-2 md:grid-cols-3 gap-3 mt-4" aria-label="Memuat katalog obat">
+              @for (n of [1, 2, 3, 4, 5, 6]; track n) {
+                <li class="bg-base-100 rounded-box overflow-hidden">
+                  <div class="skeleton aspect-square rounded-none"></div>
+                  <div class="p-3 space-y-2"><div class="skeleton h-4 w-3/4"></div><div class="skeleton h-3 w-1/2"></div><div class="skeleton h-5 w-1/3"></div></div>
+                </li>
+              }
+            </ul>
+          }
+          @case ('gagal') {
+            <div role="alert" class="alert alert-warning mt-4">
+              <span>Katalog belum bisa dimuat. Pastikan server API sudah menyala.</span>
+              <button type="button" class="btn btn-sm" (click)="muat()">Coba lagi</button>
+            </div>
+          }
+          @default {
+            <p class="text-sm text-base-content/65 mt-4">{{ obatTampil().length }} produk</p>
+            <ul class="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3 mt-2">
+              @for (o of obatTampil(); track o.id; let i = $index) {
+                @let info = kategoriInfo[o.kategori];
+                <li appMuncul [jeda]="(i % 3) * 70" class="group bg-base-100 rounded-box overflow-hidden flex flex-col border border-transparent hover:border-base-300 hover:shadow-xl hover:shadow-black/5 transition">
+                  <button type="button" class="relative block aspect-square bg-gradient-to-b from-base-200/70 to-base-100 overflow-hidden cursor-zoom-in" (click)="detail.set(o)" [attr.aria-label]="'Lihat detail ' + o.nama">
+                    <ng-container *ngTemplateOutlet="foto; context: { $implicit: o, kelas: 'size-full object-contain p-2 group-hover:scale-105 transition-transform duration-300' }" />
+                    <span [class.max-sm:hidden]="o.perluResep" class="absolute left-2 top-2 inline-flex items-center gap-1 bg-base-100/90 backdrop-blur rounded-full pl-1.5 pr-2 py-0.5 text-[11px] font-semibold text-base-content/80">
+                      <span class="size-2 rounded-full" [class]="info?.titik" aria-hidden="true"></span>{{ info?.label ?? o.kategori }}
+                    </span>
+                    @if (o.perluResep) {
+                      <span class="absolute right-2 top-2 badge badge-sm badge-error gap-1 font-semibold"><lucide-icon [img]="ikon.FileText" class="size-3" aria-hidden="true" />Resep</span>
+                    }
+                    @if (!o.stok) {
+                      <span class="absolute inset-0 bg-base-100/60 grid place-items-center"><span class="badge badge-neutral font-bold">Stok habis</span></span>
+                    }
+                  </button>
+                  <div class="p-3 sm:p-3.5 flex flex-col flex-1">
+                    <h3 class="text-sm sm:text-[15px] font-semibold leading-snug line-clamp-2 min-h-[2.6em]">{{ o.nama }}</h3>
+                    <p class="text-xs text-base-content/60 mt-0.5">{{ o.satuan }}</p>
+                    <p class="text-base sm:text-lg font-extrabold tabular-nums mt-1.5">{{ rupiah(o.harga) }}</p>
+                    <p class="text-xs mt-0.5 flex items-center gap-1" [class]="!o.stok ? 'text-error font-semibold' : o.stok <= 10 ? 'text-warning font-semibold' : 'text-base-content/60'">
+                      @if (!o.stok) { Stok habis } @else if (o.stok <= 10) { Sisa {{ o.stok }} lagi } @else {
+                        <lucide-icon [img]="ikon.BadgeCheck" class="size-3.5 text-success" aria-hidden="true" /> Stok {{ o.stok }}
+                      }
+                    </p>
+                    <div class="mt-auto pt-3">
+                      @if (jumlah(o.id)) {
+                        <div class="join w-full items-center justify-between bg-base-200 rounded-full">
+                          <button type="button" class="btn btn-sm btn-ghost btn-circle join-item" (click)="ubah(o, -1)" [attr.aria-label]="'Kurangi ' + o.nama"><lucide-icon [img]="ikon.Minus" class="size-4" /></button>
+                          <span class="font-bold tabular-nums" aria-live="polite">{{ jumlah(o.id) }}</span>
+                          <button type="button" class="btn btn-sm btn-ghost btn-circle join-item" (click)="ubah(o, 1)" [disabled]="jumlah(o.id) >= o.stok || jumlah(o.id) >= 20" [attr.aria-label]="'Tambah ' + o.nama"><lucide-icon [img]="ikon.Plus" class="size-4" /></button>
+                        </div>
+                      } @else {
+                        <button type="button" class="btn btn-sm btn-outline btn-primary w-full rounded-full" [disabled]="!o.stok" (click)="ubah(o, 1)">
+                          <lucide-icon [img]="ikon.Plus" class="size-4" aria-hidden="true" /> Keranjang
+                        </button>
+                      }
+                    </div>
+                  </div>
+                </li>
+              } @empty {
+                <li class="col-span-2 md:col-span-3 text-center text-base-content/70 py-12">Obat tidak ditemukan. Coba kata lain, atau tanyakan ke apoteker di {{ cabang().telepon }}.</li>
+              }
+            </ul>
+          }
+        }
+      </section>
+
+      <!-- Keranjang (layar lebar) -->
+      <aside class="hidden lg:block sticky top-24 bg-base-100 border border-base-300 rounded-box p-5" aria-labelledby="judul-keranjang">
+        <h2 id="judul-keranjang" class="font-extrabold flex items-center gap-2">
+          <lucide-icon [img]="ikon.ShoppingBag" class="size-5 text-accent" aria-hidden="true" /> Keranjang
+        </h2>
+        @if (isiKeranjang().length) {
+          <ul class="divide-y divide-base-300 mt-3">
+            @for (i of isiKeranjang(); track i.obat.id) {
+              <li class="py-2.5 flex items-center gap-2.5 text-sm">
+                <span class="size-12 shrink-0 rounded-lg bg-base-200 overflow-hidden">
+                  <ng-container *ngTemplateOutlet="foto; context: { $implicit: i.obat, kelas: 'size-full object-contain' }" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block font-semibold leading-snug">{{ i.obat.nama }}</span>
+                  <span class="text-base-content/65 tabular-nums">{{ i.jumlah }} × {{ rupiah(i.obat.harga) }}</span>
+                </span>
+                <span class="font-bold tabular-nums whitespace-nowrap">{{ rupiah(i.obat.harga * i.jumlah) }}</span>
+                <button type="button" class="btn btn-ghost btn-xs btn-square" (click)="hapus(i.obat)" [attr.aria-label]="'Hapus ' + i.obat.nama"><lucide-icon [img]="ikon.Trash2" class="size-3.5" /></button>
+              </li>
+            }
+          </ul>
+          @if (perluResep()) {
+            <p class="text-xs bg-error/10 text-error rounded-lg p-2.5 mt-2">Ada obat keras. Siapkan foto resep dokter untuk diunggah saat checkout.</p>
+          }
+          <div class="flex justify-between font-extrabold mt-4 pt-3 border-t border-base-300">
+            <span>Subtotal</span><span class="tabular-nums">{{ rupiah(subtotal()) }}</span>
+          </div>
+          <p class="text-xs text-base-content/65 mt-1">Mau diantar? Pesan ojol sendiri setelah obat siap, ongkir dibayar di aplikasi ojol.</p>
+          <button type="button" class="btn btn-primary w-full rounded-full mt-4" (click)="bukaCheckout()">Lanjut pesan</button>
+        } @else {
+          <div class="text-center py-6">
+            <span class="size-14 rounded-full bg-base-200 text-base-content/40 grid place-items-center mx-auto"><lucide-icon [img]="ikon.ShoppingCart" class="size-7" aria-hidden="true" /></span>
+            <p class="text-sm text-base-content/70 mt-3">Keranjang masih kosong. Tekan <b>Keranjang</b> pada obat yang ingin dipesan.</p>
+          </div>
+        }
+      </aside>
+    </div>
+
+    <!-- Cara pesan -->
+    <section id="cara-pesan" class="scroll-mt-24 mt-14" aria-labelledby="judul-cara">
+      <h2 id="judul-cara" class="text-2xl font-extrabold tracking-tight">Cara pesan</h2>
+      <ol class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
+        @for (l of caraPesan; track l[0]; let n = $index) {
+          <li appMuncul [jeda]="n * 90" class="bg-base-100 border border-base-300 rounded-box p-4">
+            <span class="size-8 rounded-full bg-secondary/20 text-accent font-extrabold grid place-items-center">{{ n + 1 }}</span>
+            <h3 class="font-bold mt-3">{{ l[0] }}</h3>
+            <p class="text-sm text-base-content/75 mt-1">{{ l[1] }}</p>
+          </li>
+        }
+      </ol>
+      <p class="alert bg-base-100 border border-base-300 text-sm mt-4">
+        <lucide-icon [img]="ikon.Bike" class="size-4 shrink-0 text-accent" aria-hidden="true" />
+        <span>Ingin obat diantar? Pilih <b>Pesan ojol sendiri</b> saat checkout. Setelah pembayaran QRIS lunas dan status menjadi
+        Siap dijemput ojol, pesan GoSend atau GrabExpress dengan titik jemput di apotek. Ongkir dibayar langsung di aplikasi ojol Anda.</span>
+      </p>
+    </section>
+  </main>
+
+  <!-- Bilah keranjang (ponsel) -->
+  @if (jumlahBarang() && !checkout()) {
+    <div class="lg:hidden fixed bottom-3 inset-x-3 z-30">
+      <button type="button" class="btn btn-primary w-full h-14 rounded-full justify-between px-5 shadow-xl" (click)="bukaCheckout()">
+        <span class="inline-flex items-center gap-2"><lucide-icon [img]="ikon.ShoppingBag" class="size-5 text-secondary" aria-hidden="true" /> {{ jumlahBarang() }} barang</span>
+        <span class="tabular-nums">{{ rupiah(subtotal()) }} · Lanjut</span>
+      </button>
+    </div>
+  }
+
+  <!-- Checkout -->
+  @if (checkout()) {
+    <div class="modal modal-open modal-bottom sm:modal-middle" role="dialog" aria-modal="true" aria-labelledby="judul-checkout">
+      <div class="modal-box w-full sm:max-w-xl p-0 max-h-[92vh] flex flex-col">
+        <div class="flex items-center justify-between px-5 sm:px-6 pt-5">
+          <h2 id="judul-checkout" class="text-xl font-extrabold">{{ hasil() ? 'Pesanan terkirim' : 'Checkout' }}</h2>
+          <button type="button" class="btn btn-ghost btn-sm btn-square" (click)="tutupCheckout()" aria-label="Tutup"><lucide-icon [img]="ikon.X" class="size-5" /></button>
+        </div>
+
+        @if (hasil(); as h) {
+          <div class="px-5 sm:px-6 py-6 text-center">
+            <span class="size-14 rounded-full bg-success/15 text-success grid place-items-center mx-auto"><lucide-icon [img]="ikon.Check" class="size-7" aria-hidden="true" /></span>
+            <p class="text-sm text-base-content/70 mt-4">Kode pesanan Anda</p>
+            <p class="text-3xl font-extrabold tracking-wider tabular-nums mt-1">{{ h.kode }}</p>
+            <p class="text-sm text-base-content/75 mt-3 max-w-sm mx-auto">
+              @if (h.status === 'MENUNGGU_RESEP') { Apoteker akan memeriksa resep Anda terlebih dahulu. }
+              @else { Pesanan sudah kami terima dan segera disiapkan. }
+              Simpan kode ini untuk melacak pesanan.
+            </p>
+            <dl class="bg-base-200 rounded-box p-4 mt-5 text-sm text-left space-y-1.5 max-w-sm mx-auto">
+              <div class="flex justify-between"><dt>Subtotal obat</dt><dd class="tabular-nums">{{ rupiah(h.subtotal) }}</dd></div>
+              <div class="flex justify-between font-extrabold pt-1.5 border-t border-base-300"><dt>Total dibayar ke apotek</dt><dd class="tabular-nums">{{ rupiah(h.total) }}</dd></div>
+            </dl>
+            <div class="flex flex-col sm:flex-row gap-2 justify-center mt-6">
+              <a routerLink="/apotek/lacak" [queryParams]="{ kode: h.kode }" [state]="{ hp: hp() }" class="btn btn-primary rounded-full">Lacak pesanan</a>
+              <button type="button" class="btn rounded-full" (click)="tutupCheckout()">Belanja lagi</button>
+            </div>
+          </div>
+        } @else {
+          <form class="px-5 sm:px-6 py-5 overflow-y-auto flex-1 space-y-6" (ngSubmit)="pesan()" novalidate>
+            <!-- Ringkasan -->
+            <section aria-labelledby="ck-obat">
+              <h3 id="ck-obat" class="font-bold text-sm">Obat dipesan</h3>
+              <ul class="divide-y divide-base-300 border border-base-300 rounded-lg mt-2">
+                @for (i of isiKeranjang(); track i.obat.id) {
+                  <li class="px-3 py-2 flex items-center gap-2 text-sm">
+                    <span class="size-10 shrink-0 rounded-md bg-base-200 overflow-hidden">
+                      <ng-container *ngTemplateOutlet="foto; context: { $implicit: i.obat, kelas: 'size-full object-contain' }" />
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block font-semibold leading-snug">{{ i.obat.nama }}</span>
+                      @if (i.obat.perluResep) { <span class="text-xs text-error font-semibold">Wajib resep</span> }
+                    </span>
+                    <div class="join items-center bg-base-200 rounded-full">
+                      <button type="button" class="btn btn-xs btn-ghost btn-circle join-item" (click)="ubah(i.obat, -1)" [attr.aria-label]="'Kurangi ' + i.obat.nama"><lucide-icon [img]="ikon.Minus" class="size-3.5" /></button>
+                      <span class="w-6 text-center font-bold tabular-nums">{{ i.jumlah }}</span>
+                      <button type="button" class="btn btn-xs btn-ghost btn-circle join-item" (click)="ubah(i.obat, 1)" [disabled]="i.jumlah >= i.obat.stok || i.jumlah >= 20" [attr.aria-label]="'Tambah ' + i.obat.nama"><lucide-icon [img]="ikon.Plus" class="size-3.5" /></button>
+                    </div>
+                    <span class="w-20 text-right font-bold tabular-nums">{{ rupiah(i.obat.harga * i.jumlah) }}</span>
+                  </li>
+                } @empty {
+                  <li class="px-3 py-4 text-sm text-base-content/70">Keranjang kosong.</li>
+                }
+              </ul>
+            </section>
+
+            <!-- Pemesan -->
+            <section class="grid sm:grid-cols-2 gap-3" aria-label="Data pemesan">
+              <label class="block">
+                <span class="text-sm font-bold">Nama pemesan</span>
+                <input class="input w-full mt-1" name="nama" autocomplete="name" [ngModel]="nama()" (ngModelChange)="nama.set($event)" required />
+              </label>
+              <label class="block">
+                <span class="text-sm font-bold">Nomor HP / WhatsApp</span>
+                <input class="input w-full mt-1" name="hp" type="tel" inputmode="numeric" autocomplete="tel" placeholder="08xxxxxxxxxx" [ngModel]="hp()" (ngModelChange)="hp.set($event)" required />
+              </label>
+            </section>
+
+            <!-- Cara terima -->
+            <fieldset>
+              <legend class="text-sm font-bold">Cara terima</legend>
+              <div class="grid sm:grid-cols-2 gap-2 mt-2">
+                <label class="border rounded-box p-3 flex gap-3 cursor-pointer" [class]="metode() === 'AMBIL' ? 'border-primary bg-primary/5' : 'border-base-300'">
+                  <input type="radio" class="radio radio-sm radio-primary mt-0.5" name="metode" value="AMBIL" [checked]="metode() === 'AMBIL'" (change)="pilihMetode('AMBIL')" />
+                  <span><span class="font-bold flex items-center gap-1.5"><lucide-icon [img]="ikon.Store" class="size-4" aria-hidden="true" /> Ambil sendiri</span>
+                  <span class="block text-xs text-base-content/70 mt-0.5">Gratis. Ambil di apotek saat status “Siap diambil”.</span></span>
+                </label>
+                <label class="border rounded-box p-3 flex gap-3 cursor-pointer" [class]="metode() === 'ANTAR' ? 'border-primary bg-primary/5' : 'border-base-300'">
+                  <input type="radio" class="radio radio-sm radio-primary mt-0.5" name="metode" value="ANTAR" [checked]="metode() === 'ANTAR'" (change)="pilihMetode('ANTAR')" />
+                  <span><span class="font-bold flex items-center gap-1.5"><lucide-icon [img]="ikon.Bike" class="size-4" aria-hidden="true" /> Pesan ojol sendiri</span>
+                  <span class="block text-xs text-base-content/70 mt-0.5">Anda memesan GoSend/GrabExpress untuk menjemput obat. Ongkir dibayar di aplikasi ojol.</span></span>
+                </label>
+              </div>
+
+              @if (metode() === 'ANTAR') {
+                <ol class="mt-3 bg-base-200 rounded-box p-3 text-xs space-y-1.5 list-decimal list-inside">
+                  <li>Bayar lewat QRIS yang dikirim apoteker ke WhatsApp Anda.</li>
+                  <li>Tunggu status <b>Siap dijemput ojol</b> di halaman Lacak Pesanan.</li>
+                  <li>Pesan GoSend atau GrabExpress dengan titik jemput: <b>{{ cabang().alamat }}</b>.</li>
+                  <li>Minta kurir menyebutkan <b>kode pesanan</b> saat menjemput obat.</li>
+                </ol>
+              } @else {
+                <p class="text-xs text-base-content/70 mt-2 flex gap-1.5"><lucide-icon [img]="ikon.MapPin" class="size-3.5 shrink-0 mt-px" aria-hidden="true" />{{ cabang().alamat }} · {{ cabang().jamBuka }}</p>
+              }
+            </fieldset>
+
+            <!-- Resep -->
+            @if (perluResep()) {
+              <section aria-labelledby="ck-resep" class="bg-error/5 border border-error/30 rounded-box p-4">
+                <h3 id="ck-resep" class="font-bold text-sm flex items-center gap-1.5"><lucide-icon [img]="ikon.FileText" class="size-4 text-error" aria-hidden="true" /> Resep dokter (wajib)</h3>
+                <p class="text-xs text-base-content/75 mt-1">Pesanan berisi obat keras. Foto resep harus jelas: nama dokter, tanggal, nama obat, dan dosis terbaca. Format JPG, PNG, atau PDF, maksimal 5 MB.</p>
+                <input type="file" class="file-input file-input-sm w-full mt-3" accept="image/jpeg,image/png,application/pdf" (change)="pilihResep($event)" aria-label="Unggah foto resep" />
+                @if (resep(); as r) { <p class="text-xs text-success font-semibold mt-2">Terlampir: {{ r.name }}</p> }
+              </section>
+            }
+
+            <!-- Pembayaran -->
+            <fieldset>
+              <legend class="text-sm font-bold">Cara bayar</legend>
+              <div class="flex gap-2 mt-2">
+                @for (b of caraBayar; track b[0]) {
+                  <label class="btn btn-sm rounded-full" [class]="(bayar() === b[0] ? 'btn-primary' : 'bg-base-100 border-base-300') + (metode() === 'ANTAR' && b[0] !== 'QRIS' ? ' btn-disabled' : '')">
+                    <input type="radio" class="sr-only" name="bayar" [value]="b[0]" [checked]="bayar() === b[0]" (change)="bayar.set(b[0])" [disabled]="metode() === 'ANTAR' && b[0] !== 'QRIS'" />{{ b[1] }}
+                  </label>
+                }
+              </div>
+              <p class="text-xs text-base-content/70 mt-2">
+                @if (metode() === 'AMBIL') { Dibayar di kasir apotek saat mengambil obat. }
+                @else { Wajib QRIS karena kurir ojol tidak menerima uang obat. Kode QRIS dikirim lewat WhatsApp setelah pesanan diperiksa, dan obat diserahkan ke kurir setelah lunas. }
+              </p>
+            </fieldset>
+
+            <label class="block">
+              <span class="text-sm font-bold">Catatan untuk apoteker <span class="font-normal text-base-content/60">(opsional)</span></span>
+              <textarea class="textarea w-full mt-1" name="catatan" rows="2" maxlength="500" placeholder="Misalnya: alergi obat tertentu, atau minta dihubungi dulu" [ngModel]="catatan()" (ngModelChange)="catatan.set($event)"></textarea>
+            </label>
+
+            <!-- Total -->
+            <dl class="bg-base-200 rounded-box p-4 text-sm space-y-1.5">
+              <div class="flex justify-between"><dt>Subtotal obat</dt><dd class="tabular-nums">{{ rupiah(subtotal()) }}</dd></div>
+              <div class="flex justify-between font-extrabold text-base pt-1.5 border-t border-base-300"><dt>Total dibayar ke apotek</dt><dd class="tabular-nums">{{ rupiah(total()) }}</dd></div>
+              @if (metode() === 'ANTAR') { <p class="text-xs text-base-content/65">Ongkir ojol tidak termasuk, dibayar langsung di aplikasi ojol Anda.</p> }
+            </dl>
+
+            @if (galat()) { <p role="alert" class="alert alert-error alert-soft text-sm">{{ galat() }}</p> }
+
+            <button type="submit" class="btn btn-primary w-full rounded-full" [disabled]="mengirim() || !isiKeranjang().length">
+              @if (mengirim()) { <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Mengirim... } @else { Kirim pesanan · {{ rupiah(total()) }} }
+            </button>
+          </form>
+        }
+      </div>
+      <button type="button" class="modal-backdrop" (click)="tutupCheckout()" aria-label="Tutup checkout"></button>
+    </div>
+  }
+  <!-- Detail produk -->
+  @if (detail(); as o) {
+    @let info = kategoriInfo[o.kategori];
+    <div class="modal modal-open modal-bottom sm:modal-middle" role="dialog" aria-modal="true" aria-labelledby="judul-detail">
+      <div class="modal-box w-full sm:max-w-3xl p-0 overflow-hidden">
+        <div class="grid sm:grid-cols-2">
+          <div class="relative bg-gradient-to-b from-base-200 to-base-100 aspect-square sm:aspect-auto">
+            <ng-container *ngTemplateOutlet="foto; context: { $implicit: o, kelas: 'size-full object-contain p-4' }" />
+            <button type="button" class="btn btn-sm btn-circle absolute right-3 top-3 sm:hidden" (click)="detail.set(null)" aria-label="Tutup"><lucide-icon [img]="ikon.X" class="size-4" /></button>
+          </div>
+          <div class="p-5 sm:p-6 flex flex-col">
+            <div class="flex items-start gap-2">
+              <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-base-content/70">
+                <span class="size-2.5 rounded-full" [class]="info?.titik" aria-hidden="true"></span>{{ info?.label ?? o.kategori }}
+              </span>
+              <button type="button" class="btn btn-ghost btn-sm btn-square -mt-1.5 ml-auto hidden sm:inline-flex" (click)="detail.set(null)" aria-label="Tutup"><lucide-icon [img]="ikon.X" class="size-5" /></button>
+            </div>
+            <h2 id="judul-detail" class="text-2xl font-extrabold leading-tight mt-2">{{ o.nama }}</h2>
+            <p class="text-sm text-base-content/60 mt-1">{{ o.satuan }}</p>
+            <p class="text-3xl font-extrabold tabular-nums text-accent mt-4">{{ rupiah(o.harga) }}</p>
+            <p class="text-sm mt-1" [class]="o.stok ? 'text-base-content/65' : 'text-error font-semibold'">{{ o.stok ? 'Stok ' + o.stok : 'Stok habis' }}</p>
+            @if (o.deskripsi) {
+              <h3 class="text-sm font-bold mt-5">Deskripsi</h3>
+              <p class="text-sm text-base-content/75 mt-1">{{ o.deskripsi }}</p>
+            }
+            @if (o.perluResep) {
+              <p class="text-xs bg-error/10 text-error rounded-lg p-2.5 mt-4 flex gap-1.5">
+                <lucide-icon [img]="ikon.FileText" class="size-4 shrink-0" aria-hidden="true" /> Obat keras: wajib melampirkan foto resep dokter saat checkout.
+              </p>
+            }
+            <p class="text-xs text-base-content/55 mt-4">Gambar hanya ilustrasi. Kemasan yang diterima dapat berbeda.</p>
+            <div class="mt-auto pt-5">
+              @if (jumlah(o.id)) {
+                <div class="flex items-center gap-3">
+                  <div class="join items-center bg-base-200 rounded-full">
+                    <button type="button" class="btn btn-ghost btn-circle join-item" (click)="ubah(o, -1)" [attr.aria-label]="'Kurangi ' + o.nama"><lucide-icon [img]="ikon.Minus" class="size-4" /></button>
+                    <span class="w-8 text-center font-bold tabular-nums" aria-live="polite">{{ jumlah(o.id) }}</span>
+                    <button type="button" class="btn btn-ghost btn-circle join-item" (click)="ubah(o, 1)" [disabled]="jumlah(o.id) >= o.stok || jumlah(o.id) >= 20" [attr.aria-label]="'Tambah ' + o.nama"><lucide-icon [img]="ikon.Plus" class="size-4" /></button>
+                  </div>
+                  <button type="button" class="btn btn-primary flex-1 rounded-full" (click)="detail.set(null); bukaCheckout()">Lanjut pesan</button>
+                </div>
+              } @else {
+                <button type="button" class="btn btn-primary w-full rounded-full" [disabled]="!o.stok" (click)="ubah(o, 1)">
+                  <lucide-icon [img]="ikon.ShoppingCart" class="size-4" aria-hidden="true" /> Masukkan keranjang
+                </button>
+              }
+            </div>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="modal-backdrop" (click)="detail.set(null)" aria-label="Tutup detail"></button>
+    </div>
+  }
+
+  <!-- Foto produk; obat tanpa gambar memakai ikon pengganti -->
+  <ng-template #foto let-o let-kelas="kelas">
+    @if (tanpaGambar().has(o.id)) {
+      <span class="size-full grid place-items-center text-base-content/25"><lucide-icon [img]="ikon.Pill" class="size-1/3 min-w-5" aria-hidden="true" /></span>
+    } @else {
+      <img [src]="gambarObat(o.nama)" [alt]="o.nama" [class]="kelas" loading="lazy" decoding="async" width="512" height="512" (error)="gambarGagal(o)" />
+    }
+  </ng-template>
+  <app-ke-atas [naikkan]="jumlahBarang() > 0 && !checkout()" />
+</div>

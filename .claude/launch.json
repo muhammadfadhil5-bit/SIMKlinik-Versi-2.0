@@ -1,0 +1,28 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "run",
+        "--project",
+        "backend/SimFaskes.Api",
+        "--launch-profile",
+        "http"
+      ],
+      "port": 5052
+    },
+    {
+      "name": "frontend-angular",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "start",
+        "--prefix",
+        "frontend-angular"
+      ],
+      "port": 4200
+    }
+  ]
+}

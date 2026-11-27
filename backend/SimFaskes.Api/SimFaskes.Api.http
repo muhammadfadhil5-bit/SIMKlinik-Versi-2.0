@@ -1,0 +1,40 @@
+### Cara pakai: install extension "REST Client" di VS Code, lalu klik "Send Request" di atas tiap blok.
+### Jalankan dulu server-nya: dotnet run --launch-profile http
+### Password akun test ada di appsettings.Development.json -> Seed:DefaultPassword
+
+@host = http://localhost:5052
+@password = ISI-PASSWORD-AKUN-TEST  # isi sesuai Seed:DefaultPassword di appsettings.Development.json (jangan di-commit)
+
+### 1. Login (ganti userName sesuai role yang mau dites)
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "userName": "superadmin",
+  "password": "{{password}}"
+}
+
+### 2. Siapa saya (pakai token dari login di atas)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{login.response.body.token}}
+
+### 3. Daftar poli
+GET {{host}}/api/poli
+Authorization: Bearer {{login.response.body.token}}
+
+### 4. Tambah poli (khusus SuperAdmin)
+POST {{host}}/api/poli
+Authorization: Bearer {{login.response.body.token}}
+Content-Type: application/json
+
+{
+  "kode": "MATA",
+  "nama": "Poli Mata",
+  "prefix": "D",
+  "tarif": 100000,
+  "deskripsi": "Pemeriksaan kesehatan mata."
+}
+
+### 5. Daftar poli untuk portal pasien (tanpa login)
+GET {{host}}/api/poli/publik

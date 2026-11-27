@@ -1,0 +1,176 @@
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "tailwindcss";
+@plugin "daisyui" {
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "simfaskes";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f1f6f5;
+  --color-base-300: #dbe7e5;
+  --color-base-content: #1d3533;
+  --color-primary: #00524f;
+  --color-primary-content: #ffffff;
+  --color-secondary: #38b2ad;
+  --color-secondary-content: #ffffff;
+  --color-accent: #047d78;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1d3533;
+  --color-neutral-content: #eef5f4;
+  --color-info: #2467a8;
+  --color-info-content: #ffffff;
+  --color-success: #1f7a4d;
+  --color-success-content: #ffffff;
+  --color-warning: #b7791f;
+  --color-warning-content: #ffffff;
+  --color-error: #b3261e;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.625rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+/* Tema halaman pasien. Warna mengikuti palet tosca Kemenkes (hanya warnanya). */
+@plugin "daisyui/theme" {
+  name: "simfaskes-portal";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f1f7f6;
+  --color-base-300: #d6e7e5;
+  --color-base-content: #1d3533;
+  --color-primary: #047d78;
+  --color-primary-content: #ffffff;
+  --color-secondary: #38b2ad;
+  --color-secondary-content: #ffffff;
+  --color-accent: #047d78;
+  --color-accent-content: #ffffff;
+  --color-neutral: #1d3533;
+  --color-neutral-content: #f1f7f6;
+  --color-info: #2467a8;
+  --color-info-content: #ffffff;
+  --color-success: #1f7a4d;
+  --color-success-content: #ffffff;
+  --color-warning: #b7791f;
+  --color-warning-content: #ffffff;
+  --color-error: #b3261e;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.5rem;
+  --radius-field: 0.75rem;
+  --radius-box: 1.25rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+body {
+  background: var(--color-base-200);
+  overflow-x: hidden;
+}
+
+@keyframes denyut {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
+.denyut { animation: denyut 1.8s ease-in-out infinite; }
+
+/* Latar hero: garis lantai miring, nanti diganti adegan 3D */
+.lantai-hero {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(100deg, transparent 22%, #000 62%);
+  mask-image: linear-gradient(100deg, transparent 22%, #000 62%);
+}
+
+.lantai-hero::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  background-image:
+    linear-gradient(rgb(4 125 120 / 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(4 125 120 / 0.12) 1px, transparent 1px);
+  background-size: 92px 92px;
+  transform: rotate(-30deg) skewX(30deg);
+}
+
+@keyframes isi-langkah {
+  from { width: 0; }
+  to { width: 100%; }
+}
+
+.isi-langkah { animation: isi-langkah 6s linear forwards; }
+.daftar-langkah:hover .isi-langkah,
+.daftar-langkah:focus-within .isi-langkah { animation-play-state: paused; }
+
+@media (prefers-reduced-motion: reduce) {
+  .isi-langkah { animation: none; width: 100%; }
+  html { scroll-behavior: auto; }
+  .denyut { animation: none; }
+}
+
+/* ---- Interaksi (shared/interaksi.ts) ---- */
+/* Elemen [appMuncul]: mulai sedikit di bawah dan transparan, lalu naik saat terlihat. */
+.muncul-awal {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.muncul-awal.muncul-tampil { opacity: 1; transform: none; }
+
+/* Tombol terasa ditekan. */
+.btn:not(:disabled):active { transform: scale(0.97); }
+
+/* Kartu yang bisa diklik sedikit terangkat saat disorot (hanya perangkat dengan mouse). */
+@media (hover: hover) {
+  .kartu-angkat { transition: transform 0.25s ease, box-shadow 0.25s ease; }
+  .kartu-angkat:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -18px rgb(4 125 120 / 0.35); }
+}
+/* Selama animasi muncul berjalan, transisinya yang dipakai (bukan transisi hover kartu). */
+.kartu-angkat.muncul-awal {
+  transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Angka antrean berkedip singkat saat berubah. */
+@keyframes kilau-angka {
+  0% { background-color: rgb(56 178 173 / 0.35); }
+  100% { background-color: transparent; }
+}
+.kilau-angka { animation: kilau-angka 1.2s ease-out; border-radius: 0.5rem; }
+
+/* Lencana keranjang memantul saat isinya bertambah. */
+@keyframes pantul {
+  0%, 100% { transform: scale(1); }
+  40% { transform: scale(1.35); }
+}
+.pantul { animation: pantul 0.45s ease-out; }
+
+@media (prefers-reduced-motion: reduce) {
+  .muncul-awal { opacity: 1; transform: none; transition: none; }
+  .btn:not(:disabled):active { transform: none; }
+  .kartu-angkat, .kartu-angkat:hover { transform: none; transition: none; }
+  .kilau-angka, .pantul { animation: none; }
+}
