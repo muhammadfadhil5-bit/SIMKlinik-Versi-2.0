@@ -31,6 +31,17 @@ SimFaskes/
 
 Kalau setting database beda, ubah `ConnectionStrings:Default` di `backend/SimFaskes.Api/appsettings.json`.
 
+Saat dijalankan lewat `jalankan-erp.ps1` (demo multi-cabang), tiap cabang punya **server MariaDB sendiri** (folder data `.erp-db/`, tidak ikut git):
+
+| Server | Port DB | Database |
+|---|---|---|
+| Cloud ERP / VPS pusat | 3310 | `erpklinik_cloud` |
+| Klinik Utama | 3311 | `erp_klinikutama` |
+| Klinik Pratama | 3312 | `erp_klinikpratama` |
+| Apotek | 3313 | `erp_apotek` |
+
+Skrip membuat dan menyalakan server-server itu sendiri (jendela "DB ..."), memakai program MariaDB dari Laragon. Saat pertama kali, data lama dari MariaDB Laragon `3306` dipindahkan otomatis (jumlah baris tiap tabel dicek; database lama tidak dihapus), jadi Laragon cukup dinyalakan sekali itu saja.
+
 ## Menjalankan dari nol
 
 ```bash

@@ -3,7 +3,7 @@ import { Api, ApiError } from './api';
 import { Auth } from './auth';
 import { isoLokal } from './format';
 import {
-  DataJanji, DetailPelayanan, Dokter, Kunjungan, KunjunganApi, Obat, PapanPoli, Pasien, PemeriksaanLab, Poli, TiketJanji,
+  DataJanji, DetailPelayanan, Dokter, Kunjungan, KunjunganApi, Obat, PapanPoli, Pasien, PemeriksaanLab, Poli, TiketJanji, TindakanMedis,
 } from './model';
 
 // Semua data petugas berasal dari API: pasien, kunjungan, status, detail pelayanan (tanda vital, SOAP,
@@ -28,7 +28,10 @@ export class Klinik {
 
   // ---- Data publik ----
   readonly poli = signal<Poli[]>([]);
+  /** Satu baris per dokter per poli (dari jadwal praktik cabang); dokter yang praktik di dua poli muncul dua kali. */
   readonly dokter = signal<Dokter[]>([]);
+  /** Satu baris per dokter (untuk pilihan dokter tanpa poli, mis. IGD dan rawat inap). */
+  readonly dokterUnik = computed(() => [...new Map(this.dokter().map((d) => [d.id, d])).values()]);
   readonly status = signal<'memuat' | 'siap' | 'gagal'>('memuat');
   private dimuat = false;
 
@@ -38,6 +41,7 @@ export class Klinik {
   private readonly detail = signal<Record<number, Partial<DetailPelayanan>>>({});
   readonly obat = signal<Obat[]>([]);
   readonly lab = signal<PemeriksaanLab[]>([]);
+  readonly tindakan = signal<TindakanMedis[]>([]);
   private readonly bolehPelayanan = computed(() => (this.auth.user()?.roles ?? []).some((r) => PERAN_PELAYANAN.includes(r)));
   readonly pesan = signal<Pesan | null>(null);
   private timerPesan?: ReturnType<typeof setTimeout>;
@@ -64,7 +68,10 @@ export class Klinik {
           this.api.get<Obat[]>('/pelayanan/obat').then((d) => aktif && this.obat.set(d)).catch(() => {});
         }
       };
-      if (pelayanan) this.api.get<PemeriksaanLab[]>('/pelayanan/lab').then((d) => this.lab.set(d)).catch(() => {});
+      if (pelayanan) {
+        this.api.get<PemeriksaanLab[]>('/pelayanan/lab').then((d) => this.lab.set(d)).catch(() => {});
+        this.api.get<TindakanMedis[]>('/pelayanan/tindakan').then((d) => this.tindakan.set(d)).catch(() => {});
+      }
       ambil();
       const t = setInterval(ambil, 4000);
       onCleanup(() => { aktif = false; clearInterval(t); });
@@ -96,8 +103,8 @@ export class Klinik {
     return this.poli().find((p) => p.id === id)?.nama ?? '-';
   }
 
-  async simpanPoli(p: Pick<Poli, 'kode' | 'nama' | 'prefix' | 'tarif' | 'aktif'> & { id?: number | null; deskripsi?: string | null }) {
-    const body = { kode: p.kode, nama: p.nama, prefix: p.prefix, tarif: p.tarif, deskripsi: p.deskripsi || null, aktif: p.aktif };
+  async simpanPoli(p: Pick<Poli, 'kode' | 'nama' | 'prefix' | 'tarif' | 'aktif'> & { id?: number | null; deskripsi?: string | null; kodeTarifErp?: string | null }) {
+    const body = { kode: p.kode, nama: p.nama, prefix: p.prefix, tarif: p.tarif, deskripsi: p.deskripsi || null, aktif: p.aktif, kodeTarifErp: p.kodeTarifErp || null };
     if (p.id) await this.api.put(`/poli/${p.id}`, body);
     else await this.api.post('/poli', body);
     await this.muat(true);
@@ -119,8 +126,17 @@ export class Klinik {
     return this.api.get<Pasien[]>(`/pasien?cari=${encodeURIComponent(kata)}`);
   }
 
-  tambahPasien(isi: { nama: string; nik: string; tanggalLahir: string; noHp: string }): Promise<Pasien> {
+  tambahPasien(isi: {
+    nama: string; nik: string; tanggalLahir: string; noHp: string;
+    jenisKelamin?: string | null; alamat?: string | null; noBpjs?: string | null;
+    kontakKeluargaNama?: string | null; kontakKeluargaHp?: string | null; ihsNumber?: string | null;
+  }): Promise<Pasien> {
     return this.api.post<Pasien>('/pasien', isi);
+  }
+
+  /** Ubah data pasien (nomor RM tetap). Alergi tidak dikirim, jadi isian dari triase tidak tertimpa. */
+  ubahPasien(id: number, isi: Parameters<Klinik['tambahPasien']>[0]): Promise<Pasien> {
+    return this.api.put<Pasien>(`/pasien/${id}`, isi);
   }
 
   async muatKunjungan() {
@@ -133,7 +149,10 @@ export class Klinik {
     if (detail) this.detail.set(detail);
   }
 
-  async tambahKunjungan(isi: { pasienId: number; poliId: number; dokterId: number; penjamin: string; keluhan: string }) {
+  async tambahKunjungan(isi: {
+    pasienId: number; poliId: number; dokterId: number; penjamin: string; keluhan: string;
+    asalRujukan?: string | null; noRujukan?: string | null; noSep?: string | null;
+  }) {
     const baru = await this.api.post<KunjunganApi>('/kunjungan', isi);
     await this.muatKunjungan();
     return baru;
@@ -166,11 +185,12 @@ export class Klinik {
   // ---- Kasir dan farmasi (dihitung dan dicatat di server) ----
 
   /** Catat pembayaran. Server menghitung tagihan dari tarif poli dan master obat/lab. */
-  async bayar(id: number, tiket: string, metode: string) {
+  async bayar(id: number, tiket: string, metode: string, pembayaran: { metode: string; jumlah: number; noReferensi: string | null }[] | null = null) {
     try {
-      const hasil = await this.api.post<{ dibayarPasien: number; penjamin: string }>(`/pelayanan/${id}/bayar`, { metode });
+      // Split payment: baris pembayaran (metode, nominal, no. referensi) divalidasi server; tanpa baris = alur lama satu metode.
+      const hasil = await this.api.post<{ dibayarPasien: number; penjamin: string; kembalian: number }>(`/pelayanan/${id}/bayar`, { metode, pembayaran });
       await this.muatKunjungan();
-      this.beriTahu(`Pembayaran ${tiket} tercatat (Rp${hasil.dibayarPasien.toLocaleString('id-ID')}).`);
+      this.beriTahu(`Pembayaran ${tiket} tercatat (Rp${hasil.dibayarPasien.toLocaleString('id-ID')})${hasil.kembalian ? ` · kembalian Rp${hasil.kembalian.toLocaleString('id-ID')}` : ''}.`);
       return true;
     } catch (err) {
       this.beriTahu(err instanceof ApiError ? err.message : 'Pembayaran gagal dicatat.', 'error');
@@ -266,7 +286,7 @@ export function pakaiDataCabang(kodeFasilitas?: KodeCabang) {
     poli, dokter, status, muat,
     namaPoli: (id: number | null) => poli().find((p) => p.id === id)?.nama ?? '-',
     slotTerisi: (dokterId: number, tanggal: string) =>
-      api.get<string[]>(`/dokter/${dokterId}/slot-terisi?tanggal=${tanggal}`),
+      api.get<string[]>(`/dokter/${dokterId}/slot-terisi?tanggal=${tanggal}${kode() ? `&fasilitas=${kode()}` : ''}`),
     buatJanji: (isi: DataJanji) => api.post<TiketJanji>(`/kunjungan/booking${queryCabang(kode())}`, isi),
   };
 }

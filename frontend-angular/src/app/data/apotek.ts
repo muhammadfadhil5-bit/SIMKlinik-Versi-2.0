@@ -10,6 +10,7 @@ export interface ObatApotek {
   stok: number;
   deskripsi: string | null;
   aktif?: boolean;
+  terkendali?: boolean;
 }
 
 export interface ZonaAntar {
@@ -70,7 +71,13 @@ export const KATEGORI: Record<string, { label: string; titik: string; badge: str
   KERAS: { label: 'Obat keras (resep)', titik: 'bg-red-600', badge: 'badge-error' },
   VITAMIN: { label: 'Vitamin & suplemen', titik: 'bg-amber-500', badge: 'badge-warning' },
   ALKES: { label: 'Alat kesehatan', titik: 'bg-stone-500', badge: 'badge-ghost' },
+  // Hanya di kasir apotek (tidak dijual online), wajib resep dan tercatat di buku register.
+  NARKOTIKA: { label: 'Narkotika (resep)', titik: 'bg-red-900', badge: 'badge-error' },
+  PSIKOTROPIKA: { label: 'Psikotropika (resep)', titik: 'bg-purple-700', badge: 'badge-secondary' },
 };
+
+/** Golongan yang tidak dijual online dan wajib tercatat di buku register. */
+export const KATEGORI_TERKENDALI = ['NARKOTIKA', 'PSIKOTROPIKA'];
 
 export const STATUS_PESANAN: Record<string, { label: string; badge: string; info: string }> = {
   MENUNGGU_RESEP: { label: 'Resep diperiksa', badge: 'badge-warning', info: 'Apoteker sedang memeriksa resep Anda.' },

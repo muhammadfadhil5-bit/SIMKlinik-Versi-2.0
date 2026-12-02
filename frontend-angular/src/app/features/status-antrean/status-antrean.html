@@ -1,0 +1,106 @@
+<div data-theme="simfaskes-portal" class="min-h-screen bg-base-200">
+  <header class="bg-base-100 border-b border-base-300">
+    <div class="max-w-2xl mx-auto h-16 px-4 flex items-center justify-between">
+      <app-logo />
+      <a routerLink="/" class="btn btn-ghost btn-sm"><lucide-icon [img]="ikon.ArrowLeft" class="size-4" /> Beranda</a>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 py-8">
+    <h1 class="text-3xl font-extrabold tracking-tight">Cek antrean</h1>
+    <p class="text-base-content/70 mt-1">Pilih klinik tempat Anda mengambil antrean, lalu masukkan nomor tiket, misalnya A-003.</p>
+    <form (ngSubmit)="cari()" class="flex flex-col sm:flex-row gap-2 mt-5">
+      <label for="klinik" class="sr-only">Klinik</label>
+      <select id="klinik" name="klinik" class="select sm:w-48" [(ngModel)]="pilihKlinik">
+        @for (c of daftarKlinik; track c.kode) { <option [value]="c.kode">{{ c.nama }}</option> }
+      </select>
+      <div class="flex gap-2 flex-1">
+        <label for="tiket" class="sr-only">Nomor tiket</label>
+        <input id="tiket" name="tiket" class="input flex-1 uppercase" placeholder="A-003" [(ngModel)]="isian" />
+        <button class="btn btn-primary"><lucide-icon [img]="ikon.Search" class="size-4" /> Cek</button>
+      </div>
+    </form>
+
+    @if (memuat() && !data()) {
+      <p class="flex items-center gap-2 text-sm text-base-content/70 mt-6">
+        <span class="loading loading-spinner loading-sm" aria-hidden="true"></span> Mencari tiket...
+      </p>
+    }
+
+    @if (galat(); as g) {
+      <div role="alert" class="alert alert-warning mt-6">
+        <span>
+          @if (g.status === 404) {
+            Tiket <b>{{ nomor() }}</b> tidak ditemukan di {{ klinik().nama }}. Periksa kembali nomor dan kliniknya.
+          } @else { {{ g.message }} }
+        </span>
+      </div>
+    }
+
+    @if (data(); as k) {
+      <section class="bg-base-100 border border-base-300 rounded-box mt-6 overflow-hidden">
+        <div class="bg-primary text-primary-content p-6 flex items-end justify-between gap-4">
+          <div>
+            <p class="text-sm text-primary-content/80">{{ klinik().nama }} · {{ k.namaPoli }}</p>
+            @if (k.belumKonfirmasi) {
+              <p class="text-sm text-primary-content/80 mt-1">Kode booking</p>
+              <p class="text-4xl font-extrabold tabular-nums tracking-wider">{{ k.tiket }}</p>
+            } @else {
+              <p class="text-5xl font-extrabold tabular-nums mt-1">{{ k.tiket }}</p>
+              @if (k.kodeBooking) { <p class="text-xs text-primary-content/80 mt-1">Booking {{ k.kodeBooking }}</p> }
+            }
+          </div>
+          @if (!k.belumKonfirmasi) {
+            <div class="text-right">
+              <p class="text-sm text-primary-content/80">Di depan Anda</p>
+              <p class="text-3xl font-extrabold tabular-nums">{{ k.didepan }}</p>
+            </div>
+          }
+        </div>
+        @if (k.belumKonfirmasi && !batal()) {
+          <p role="note" class="alert alert-info alert-soft m-6 mb-0 text-sm">
+            Booking diterima, tetapi Anda belum mendapat nomor antrean. Saat tiba, tunjukkan kode booking ke petugas pendaftaran.
+            Nomor antrean diberikan sesuai urutan kedatangan dan akan tampil di halaman ini.
+          </p>
+        }
+        <div class="p-6">
+          <p class="text-sm text-base-content/70 mb-4">{{ tanggalPanjang(k.tanggal) }}{{ k.jamJanji ? ', pukul ' + k.jamJanji : '' }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-sm text-base-content/70">Posisi saat ini</p>
+              <p class="text-lg font-extrabold">{{ status[k.status].lokasi }}</p>
+            </div>
+            <app-status-badge [status]="k.status" />
+          </div>
+
+          @if (batal()) {
+            <p class="text-sm text-base-content/70 mt-5">Kunjungan ini tidak dilanjutkan. Silakan buat janji baru jika masih membutuhkan layanan.</p>
+          } @else {
+            <ol class="mt-6">
+              @for (s of alur; track s; let i = $index, last = $last) {
+                @let selesai = i < posisi() || k.status === 'COMPLETED';
+                @let sekarang = i === posisi() && k.status !== 'COMPLETED';
+                <li class="flex gap-3">
+                  <div class="flex flex-col items-center">
+                    <span class="size-7 rounded-full grid place-items-center text-xs font-bold"
+                      [class]="selesai ? 'bg-primary text-primary-content' : sekarang ? 'bg-secondary text-secondary-content ring-4 ring-secondary/30' : 'bg-base-300 text-base-content/60'">
+                      @if (selesai) { <lucide-icon [img]="ikon.Check" class="size-4" aria-hidden="true" /> } @else { {{ i + 1 }} }
+                    </span>
+                    @if (!last) { <span class="w-0.5 flex-1 min-h-6" [class]="selesai ? 'bg-primary' : 'bg-base-300'"></span> }
+                  </div>
+                  <div class="pb-5 flex-1 flex justify-between gap-3">
+                    <div>
+                      <p class="text-sm" [class]="sekarang ? 'font-extrabold' : 'font-semibold'">{{ status[s].label }}</p>
+                      @if (sekarang && k.status === 'SUPPORTING_SERVICE') { <p class="text-xs text-base-content/70">Sedang pemeriksaan lab atau radiologi</p> }
+                    </div>
+                    @if (catatanJam(s); as jam) { <span class="text-xs text-base-content/70 tabular-nums">{{ jam }}</span> }
+                  </div>
+                </li>
+              }
+            </ol>
+          }
+        </div>
+      </section>
+    }
+  </main>
+</div>

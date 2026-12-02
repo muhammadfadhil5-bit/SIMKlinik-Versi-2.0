@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output } from '@angular/core';
 import { Inbox, LucideAngularModule } from 'lucide-angular';
 import { Klinik } from '../core/klinik';
-import { Kunjungan } from '../core/model';
+import { Kunjungan, punyaAlergi } from '../core/model';
 import { STATUS } from '../data/klinik-data';
 
 // Komponen kecil yang dipakai banyak halaman petugas.
@@ -98,6 +98,14 @@ export class DaftarPasien {
       <div>
         <p class="text-xl font-extrabold">{{ k().nama }}</p>
         <p class="text-sm text-base-content/70">{{ k().rm }} · {{ klinik.namaPoli(k().poliId) }} · {{ k().penjamin }}</p>
+        <!-- Alergi dari data pasien (diisi perawat saat triage), tampil di semua halaman pelayanan -->
+        @if (punyaAlergi(k().alergi)) {
+          <p role="alert" class="badge badge-error mt-1.5 h-auto py-1 font-bold">⚠ Alergi: {{ k().alergi }}</p>
+        } @else if (k().alergi === 'Tidak ada') {
+          <p class="badge badge-ghost badge-sm mt-1.5">Tidak ada alergi</p>
+        } @else {
+          <p class="badge badge-warning badge-soft badge-sm mt-1.5">Alergi belum ditanyakan</p>
+        }
       </div>
       <div class="text-right">
         <p class="text-2xl font-extrabold text-primary tabular-nums">{{ k().tiket }}</p>
@@ -108,6 +116,7 @@ export class DaftarPasien {
 })
 export class InfoPasien {
   readonly k = input.required<Kunjungan>();
+  protected readonly punyaAlergi = punyaAlergi;
   protected readonly klinik = inject(Klinik);
 }
 

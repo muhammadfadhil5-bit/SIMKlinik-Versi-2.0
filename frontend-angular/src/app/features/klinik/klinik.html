@@ -1,0 +1,229 @@
+<div data-theme="simfaskes-portal" class="bg-base-200">
+  <header class="fixed top-3 inset-x-0 z-40 px-3 sm:px-6">
+    <div class="max-w-5xl mx-auto h-14 pl-4 sm:pl-5 pr-2 bg-base-100/95 backdrop-blur rounded-full shadow-lg shadow-black/5 flex items-center gap-4">
+      <app-logo />
+      <nav class="hidden lg:flex gap-7 text-sm font-semibold mx-auto" aria-label="Navigasi utama">
+        <a routerLink="/" fragment="cabang" class="hover:text-accent transition-colors">Semua Cabang</a>
+        <a [routerLink]="[]" fragment="layanan" class="hover:text-accent transition-colors">Layanan</a>
+        <a [routerLink]="[]" fragment="alur" class="hover:text-accent transition-colors">Alur</a>
+        <a [routerLink]="[]" fragment="dokter" class="hover:text-accent transition-colors">Dokter</a>
+        <a [routerLink]="[]" fragment="paket" class="hover:text-accent transition-colors">Paket MCU</a>
+        <a routerLink="/antrean" class="hover:text-accent transition-colors">Cek Antrean</a>
+      </nav>
+      <div class="ml-auto lg:ml-0 flex items-center gap-1.5">
+        <a routerLink="/staff/login" class="btn btn-sm h-10 px-5 rounded-full border-0 bg-base-200 hover:bg-base-300 hidden sm:inline-flex">Masuk</a>
+        <button type="button" class="btn btn-primary btn-sm h-10 px-4 sm:px-5 rounded-full" (click)="janji.set({})">
+          Buat Janji <lucide-icon [img]="ikon.ArrowRight" class="size-4 text-secondary" aria-hidden="true" />
+        </button>
+        <app-menu-hp [tautan]="menu" sembunyi="lg:hidden" />
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero: tur 3D alur pelayanan klinik ini dengan data antrean asli (lihat hero-alur.ts).
+         Isi di bawah ini tampil di kartu langkah pertama. -->
+    <app-hero-alur [cabang]="cabang()">
+      <!-- Kartu cari jadwal (hero): poli | tanggal | tombol dalam satu baris yang lapang. -->
+      <form (ngSubmit)="cari()" class="bg-base-200 rounded-2xl p-1.5 grid grid-cols-[1fr_1fr_auto] items-center gap-1">
+        <label class="block min-w-0 px-3 py-2 rounded-xl focus-within:bg-base-100 transition-colors">
+          <span class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-base-content/65">
+            <lucide-icon [img]="ikon.Stethoscope" class="size-3.5 text-accent shrink-0" aria-hidden="true" /> Poliklinik
+          </span>
+          <select class="w-full bg-transparent text-sm font-semibold outline-none cursor-pointer mt-0.5" name="poli" [(ngModel)]="cariPoli">
+            <option [ngValue]="null">Pilih poli</option>
+            @for (p of poliAktif(); track p.id) { <option [ngValue]="p.id">{{ p.nama }}</option> }
+          </select>
+        </label>
+        <label class="block min-w-0 px-3 py-2 rounded-xl border-l border-base-content/10 focus-within:bg-base-100 transition-colors">
+          <span class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-base-content/65">
+            <lucide-icon [img]="ikon.CalendarDays" class="size-3.5 text-accent shrink-0" aria-hidden="true" /> Tanggal
+          </span>
+          <select class="w-full bg-transparent text-sm font-semibold outline-none cursor-pointer mt-0.5" name="tanggal" [(ngModel)]="cariTanggal">
+            <option [ngValue]="null">Kapan saja</option>
+            @for (t of pilihanTanggal; track t.nilai) { <option [ngValue]="t.nilai">{{ t.label }}</option> }
+          </select>
+        </label>
+        <button class="btn btn-primary size-12 p-0 rounded-full mr-0.5" aria-label="Cari jadwal dokter">
+          <lucide-icon [img]="ikon.ArrowRight" class="size-5 text-secondary" aria-hidden="true" />
+        </button>
+      </form>
+      <p class="text-sm text-base-content/75 mt-4 px-1">
+        Sudah punya tiket? <a routerLink="/antrean" [queryParams]="{ cabang: cabang().kode }" class="font-bold text-base-content underline underline-offset-4 hover:text-accent">Cek antrean</a>
+      </p>
+      <dl class="grid grid-cols-3 mt-4 pt-4 px-1 border-t border-base-300">
+        @for (s of statistik(); track s.label; let i = $index) {
+          <div class="min-w-0" [class]="i > 0 ? 'pl-4 border-l border-base-content/15' : ''">
+            <dd class="text-xl font-extrabold tabular-nums leading-tight">{{ s.nilai }}</dd>
+            <dt class="text-xs text-base-content/70 whitespace-nowrap mt-0.5">{{ s.label }}</dt>
+          </div>
+        }
+      </dl>
+      @if (kepuasan(); as kp) {
+        <p class="text-sm mt-3 px-1"><b>Kepuasan pasien {{ kp.persen !== null ? kp.persen + '%' : '-' }}</b> <span class="text-base-content/60">dari {{ kp.total }} penilaian</span></p>
+      }
+    </app-hero-alur>
+
+    <!-- Antrean saat ini -->
+    <section class="bg-base-100 border-y border-base-300" aria-labelledby="judul-antrean">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="judul-antrean" class="text-xl font-extrabold">Antrean saat ini</h2>
+          <span class="inline-flex items-center gap-2 text-xs font-bold text-success">
+            <span class="size-2 rounded-full bg-success denyut" aria-hidden="true"></span> Diperbarui otomatis
+          </span>
+        </div>
+        @if (antrean.gagal()) {
+          <p role="alert" class="alert alert-warning text-sm mt-4">Data antrean belum bisa dimuat.</p>
+        }
+        <ul class="grid md:grid-cols-3 gap-3 mt-5">
+          @for (p of antrean.papan(); track p.poliId) {
+            <li class="bg-base-200 rounded-box px-5 py-4 flex items-center justify-between gap-4">
+              <div class="min-w-0">
+                <p class="font-bold truncate">{{ p.nama }}</p>
+                <p class="text-sm text-base-content/70">{{ p.menunggu }} orang menunggu</p>
+              </div>
+              @for (n of [p.sedangDilayani ?? '-']; track n) {
+                <!-- Dibuat ulang saat nomor berganti, jadi angka berkilau setiap ada panggilan baru. -->
+                <p class="text-3xl font-extrabold text-accent tabular-nums px-1 -mx-1 kilau-angka">{{ n }}</p>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    </section>
+
+    <!-- Layanan -->
+    <section id="layanan" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 scroll-mt-20">
+      <h2 appMuncul class="text-[1.75rem] sm:text-3xl font-extrabold tracking-tight">Layanan klinik</h2>
+      <p class="text-base-content/70 mt-2 max-w-xl">Pilih poli sesuai kebutuhan, lalu lanjutkan ke pemilihan dokter dan jadwal.</p>
+      <app-status-poli [sumber]="klinik" />
+      <div class="grid md:grid-cols-3 gap-4 mt-8">
+        @for (p of poliAktif(); track p.id; let i = $index) {
+          <article appMuncul [jeda]="(i % 3) * 90" class="kartu-angkat bg-base-100 border border-base-300 rounded-box p-6 flex flex-col">
+            <span class="size-11 rounded-xl bg-secondary/15 text-accent grid place-items-center"><lucide-icon [img]="ikonPoli(p.kode)" class="size-5" aria-hidden="true" /></span>
+            <h3 class="text-lg font-extrabold mt-4">{{ p.nama }}</h3>
+            <p class="text-sm text-base-content/70 mt-1.5 flex-1">{{ p.deskripsi }}</p>
+            <div class="flex items-center justify-between gap-3 mt-5">
+              <p class="font-bold">{{ rupiah(p.tarif) }}</p>
+              <button type="button" class="btn btn-sm btn-primary btn-outline rounded-full" (click)="janji.set({ poli: p.id })">Pilih</button>
+            </div>
+          </article>
+        }
+      </div>
+      @if (cabang().rawatInap) {
+        <article appMuncul class="bg-primary text-primary-content rounded-box p-6 mt-4 flex flex-wrap items-center gap-5">
+          <span class="size-11 rounded-xl bg-secondary text-primary grid place-items-center shrink-0"><lucide-icon [img]="ikon.BedDouble" class="size-5" aria-hidden="true" /></span>
+          <div class="flex-1 min-w-60">
+            <h3 class="text-lg font-extrabold">Rawat inap 24 jam</h3>
+            <p class="text-sm text-primary-content/80 mt-1">Ruang rawat dengan pemantauan perawat dan visite dokter setiap hari. Untuk informasi kamar, hubungi {{ cabang().telepon }}.</p>
+          </div>
+        </article>
+      }
+    </section>
+
+    <!-- Alur -->
+    <section id="alur" class="bg-base-100 border-y border-base-300 scroll-mt-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <h2 appMuncul class="text-[1.75rem] sm:text-3xl font-extrabold tracking-tight">Perjalanan satu kunjungan</h2>
+        <p class="text-base-content/70 mt-2 max-w-xl">Setiap tahap tercatat, sehingga Anda selalu tahu posisi pelayanan saat ini.</p>
+        <ol class="grid sm:grid-cols-2 lg:grid-cols-6 gap-6 lg:gap-3 mt-10">
+          @for (l of perjalanan; track l.judul; let i = $index, last = $last) {
+            <li appMuncul [jeda]="i * 110" class="relative">
+              @if (!last) { <span class="hidden lg:block absolute top-5 left-11 right-0 border-t-2 border-dashed border-base-300" aria-hidden="true"></span> }
+              <span class="relative size-10 rounded-full bg-primary text-secondary grid place-items-center"><lucide-icon [img]="l.ikon" class="size-[18px]" aria-hidden="true" /></span>
+              <h3 class="font-extrabold mt-3">{{ i + 1 }}. {{ l.judul }}</h3>
+              <p class="text-sm text-base-content/70 mt-1 lg:pr-3">{{ l.teks }}</p>
+            </li>
+          }
+        </ol>
+      </div>
+    </section>
+
+    <!-- Dokter -->
+    <section id="dokter" class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 scroll-mt-20">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 appMuncul class="text-[1.75rem] sm:text-3xl font-extrabold tracking-tight">Dokter kami</h2>
+          <p class="text-base-content/70 mt-2">Lihat jadwal praktik dan pilih dokter yang sesuai.</p>
+        </div>
+        <div class="flex flex-wrap gap-2" role="group" aria-label="Saring dokter berdasarkan poli">
+          <button type="button" [attr.aria-pressed]="filterPoli() === 0" class="btn btn-sm rounded-full"
+            [class.btn-primary]="filterPoli() === 0" [class.btn-ghost]="filterPoli() !== 0" [class.border-base-300]="filterPoli() !== 0"
+            (click)="filterPoli.set(0)">Semua</button>
+          @for (p of poliAktif(); track p.id) {
+            <button type="button" [attr.aria-pressed]="filterPoli() === p.id" class="btn btn-sm rounded-full"
+              [class.btn-primary]="filterPoli() === p.id" [class.btn-ghost]="filterPoli() !== p.id" [class.border-base-300]="filterPoli() !== p.id"
+              (click)="filterPoli.set(p.id)">{{ p.nama }}</button>
+          }
+        </div>
+      </div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">
+        @for (d of dokterTampil(); track d.id; let i = $index) {
+          <article appMuncul [jeda]="(i % 3) * 90" class="kartu-angkat bg-base-100 border border-base-300 rounded-box p-5">
+            <div class="flex items-center gap-3">
+              <span class="size-12 rounded-full bg-primary text-secondary font-extrabold grid place-items-center shrink-0" aria-hidden="true">{{ inisial(d.nama) }}</span>
+              <div class="min-w-0">
+                <h3 class="font-extrabold truncate">{{ d.nama }}</h3>
+                <p class="text-sm text-base-content/70">{{ d.spesialisasi }}</p>
+              </div>
+            </div>
+            <p class="text-sm mt-4"><lucide-icon [img]="ikon.Clock" class="size-4 inline mr-1.5 text-accent" aria-hidden="true" />{{ d.jam[0] }} sampai {{ d.jam[d.jam.length - 1] }}</p>
+            <button type="button" class="btn btn-sm btn-primary btn-block rounded-full mt-4" (click)="janji.set({ poli: d.poliId, dokter: d.id })">Buat janji</button>
+          </article>
+        }
+      </div>
+    </section>
+
+    <!-- Paket MCU -->
+    <section id="paket" class="bg-neutral text-neutral-content scroll-mt-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+        <h2 appMuncul class="text-[1.75rem] sm:text-3xl font-extrabold tracking-tight">Paket medical check-up</h2>
+        <p class="text-neutral-content/75 mt-2 max-w-xl">Pilih paket pemeriksaan sesuai kebutuhan pribadi atau pekerjaan.</p>
+        <div class="grid md:grid-cols-3 gap-4 mt-8">
+          @for (p of paket; track p.nama; let i = $index) {
+            <article appMuncul [jeda]="i * 90" class="kartu-angkat rounded-box p-6 flex flex-col" [class]="p.unggulan ? 'bg-secondary text-secondary-content' : 'bg-white/5 border border-white/15'">
+              <h3 class="text-lg font-extrabold">{{ p.nama }}</h3>
+              <p class="text-3xl font-extrabold mt-2">{{ rupiah(p.harga) }}</p>
+              <ul class="space-y-2 mt-5 text-sm flex-1">
+                @for (x of p.isi; track x) {
+                  <li class="flex gap-2"><lucide-icon [img]="ikon.Check" class="size-4 mt-0.5 shrink-0" aria-hidden="true" />{{ x }}</li>
+                }
+              </ul>
+              <button type="button" class="btn rounded-full mt-6" [class.btn-primary]="p.unggulan" [class.btn-secondary]="!p.unggulan" (click)="janji.set({})">Pilih paket</button>
+            </article>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Pertanyaan umum -->
+    <section class="max-w-3xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+      <h2 appMuncul class="text-[1.75rem] sm:text-3xl font-extrabold tracking-tight text-center">Pertanyaan umum</h2>
+      <div class="mt-8 space-y-2">
+        @for (t of tanya(); track t[0]; let i = $index) {
+          <details appMuncul [jeda]="i * 60" class="collapse collapse-arrow bg-base-100 border border-base-300">
+            <summary class="collapse-title font-bold">{{ t[0] }}</summary>
+            <div class="collapse-content text-sm text-base-content/75">{{ t[1] }}</div>
+          </details>
+        }
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-primary text-primary-content">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-wrap gap-6 justify-between items-center">
+      <app-logo [terang]="true" />
+      <ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-primary-content/85">
+        <li class="font-bold text-primary-content">{{ cabang().nama }}</li>
+        <li class="inline-flex items-center gap-2"><lucide-icon [img]="ikon.MapPin" class="size-4" aria-hidden="true" /> {{ cabang().alamat }}</li>
+        <li class="inline-flex items-center gap-2"><lucide-icon [img]="ikon.Phone" class="size-4" aria-hidden="true" /> {{ cabang().telepon }}</li>
+      </ul>
+    </div>
+  </footer>
+
+  @if (janji(); as isi) {
+    <app-booking-modal [isiAwal]="isi" [data]="klinik" [kodeCabang]="cabang().kode" (tutup)="janji.set(null)" />
+  }
+  <app-ke-atas />
+</div>

@@ -77,6 +77,10 @@ export class Api {
     return this.kirim(this.http.patch<T>(`/api${path}`, body));
   }
 
+  delete<T>(path: string): Promise<T> {
+    return this.kirim(this.http.delete<T>(`/api${path}`));
+  }
+
   /** Unduh file yang butuh login (misalnya foto resep), lalu tampilkan lewat URL.createObjectURL. */
   blob(path: string): Promise<Blob> {
     return this.kirim(this.http.get(`/api${path}`, { responseType: 'blob' }));

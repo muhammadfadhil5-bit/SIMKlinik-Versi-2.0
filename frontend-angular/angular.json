@@ -51,10 +51,14 @@
               }
             ],
             "styles": [
-              "src/styles.css"
+              "src/styles.css",
+              "src/app/erp/erp.css"
             ],
             "allowedCommonJsDependencies": [
               "qrcode"
+            ],
+            "polyfills": [
+              "zone.js"
             ]
           },
           "configurations": {

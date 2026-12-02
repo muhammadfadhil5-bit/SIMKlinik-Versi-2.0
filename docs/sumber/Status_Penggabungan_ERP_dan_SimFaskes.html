@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Status Penggabungan ERP Klinik dan SimFaskes</title>
+<style>
+  @page { size: A4; margin: 22mm 20mm 20mm 20mm;
+    @bottom-left { content: "Status Penggabungan ERP Klinik dan SimFaskes"; font: 9pt "Times New Roman", serif; color: #666; }
+    @bottom-right { content: "Halaman " counter(page); font: 9pt "Times New Roman", serif; color: #666; } }
+  @page :first { @bottom-left { content: none; } @bottom-right { content: none; } }
+  * { box-sizing: border-box; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11.5pt; color: #111; line-height: 1.4; margin: 0; }
+  h1, h2, h3 { color: #1f3864; margin: 0; }
+  h2 { font-size: 17pt; margin: 18pt 0 8pt; break-after: avoid; }
+  h3 { font-size: 13pt; margin: 12pt 0 6pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  .sampul { height: 250mm; display: flex; flex-direction: column; justify-content: center; break-after: page; }
+  .sampul h1 { font-size: 26pt; line-height: 1.2; }
+  .sampul .sub { font-size: 14pt; color: #333; margin-top: 10pt; }
+  .sampul .meta { margin-top: 28pt; font-size: 11.5pt; color: #333; }
+  .sampul .garis { width: 70mm; height: 3px; background: #1f3864; margin: 16pt 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 10pt; break-inside: auto; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid #b8c0cc; padding: 5pt 6pt; vertical-align: top; text-align: left; }
+  th { background: #e4e9f0; font-weight: bold; }
+  td.fitur { width: 34%; }
+  td.st { width: 15%; }
+  .sudah { color: #1e6b2e; font-weight: bold; }
+  .sebagian { color: #8a6100; font-weight: bold; }
+  .belum { color: #9b1c1c; font-weight: bold; }
+  tr.selesai td.fitur { text-decoration: line-through; text-decoration-thickness: 1.5px; color: #555; }
+  .ket { color: #333; font-size: 10.5pt; }
+  .catatan { background: #fbf6e9; border: 1px solid #e6d7ad; padding: 8pt 10pt; margin: 8pt 0 10pt; break-inside: avoid; }
+  .ringkas td, .ringkas th { text-align: center; }
+  .ringkas td:first-child, .ringkas th:first-child { text-align: left; }
+  ul { margin: 2pt 0 8pt 16pt; padding: 0; }
+  li { margin-bottom: 3pt; }
+  .baru { font-size: 9pt; background: #1f3864; color: #fff; padding: 0 4pt; border-radius: 2pt; margin-left: 3pt; text-decoration: none; display: inline-block; }
+</style>
+</head>
+<body>
+
+<section class="sampul">
+  <h1>Status Penggabungan<br>ERP Klinik dan SimFaskes</h1>
+  <div class="garis"></div>
+  <p class="sub">Pembaruan daftar perbandingan fitur: mana yang sudah sesuai setelah ERP dan SimFaskes digabung, mana yang masih sebagian, dan mana yang belum.</p>
+  <p class="meta">Keadaan per 27 November 2026 (malam)<br>Pembanding: dokumen <i>Perbandingan Fitur ERP Klinik dan SimFaskes</i> (27-11-2026)<br>Disusun oleh: Muhammad Fadhil Alhakim (magang)</p>
+</section>
+
+<h2>1. Cara Membaca</h2>
+<p>Setiap tabel memakai kolom <b>ERP</b> dan <b>SimFaskes</b> seperti dokumen pembanding, ditambah kolom <b>Sistem gabungan</b>, yaitu keadaan setelah keduanya digabung (server pusat memakai ERP, server cabang memakai SimFaskes).</p>
+<table>
+  <tr><th style="width:22%">Tanda</th><th>Arti</th></tr>
+  <tr><td><span class="sudah">Sudah</span> + nama fitur <s>dicoret</s></td><td>Fitur sudah tersedia dan berjalan di sistem gabungan.</td></tr>
+  <tr><td><span class="sebagian">Sebagian</span></td><td>Sebagian sudah berjalan, atau masih versi simulasi (belum terhubung ke layanan resmi).</td></tr>
+  <tr><td><span class="belum">Belum</span></td><td>Belum tersedia di sistem gabungan.</td></tr>
+  <tr><td><span class="baru">baru</span></td><td>Berubah sejak dokumen pembanding (dikerjakan 27 November 2026).</td></tr>
+</table>
+
+<h2>2. Ringkasan</h2>
+<table class="ringkas">
+  <tr><th>Bagian</th><th>Sudah</th><th>Sebagian</th><th>Belum</th><th>Jumlah</th></tr>
+  <tr><td>Portal pasien</td><td>6</td><td>0</td><td>0</td><td>6</td></tr>
+  <tr><td>Pelayanan di klinik (server lokal)</td><td>13</td><td>2</td><td>0</td><td>15</td></tr>
+  <tr><td>Apotek (server lokal)</td><td>4</td><td>0</td><td>0</td><td>4</td></tr>
+  <tr><td>Sinkronisasi cabang dan pusat</td><td>4</td><td>1</td><td>0</td><td>5</td></tr>
+  <tr><td>Manajemen pusat (owner)</td><td>12</td><td>0</td><td>0</td><td>12</td></tr>
+  <tr><th>Total</th><th>39</th><th>3</th><th>0</th><th>42</th></tr>
+</table>
+<div class="catatan">
+  <b>Kesimpulan.</b> Dari 42 fitur di daftar, <b>39 sudah sesuai</b> dengan rancangan penggabungan, <b>3 masih sebagian</b>, dan <b>tidak ada lagi yang belum</b>.
+  Seluruh baris pelayanan klinik kini tercoret kecuali BPJS dan SATUSEHAT. IGD, rawat inap, stok opname, dan rekam medis lengkap sudah tersedia dalam <b>versi dasar</b>.
+  Seluruh baris apotek juga sudah tercoret. Yang masih sebagian: BPJS dan SATUSEHAT (simulasi, menunggu kredensial resmi) serta transfer stok pusat ke cabang.
+</div>
+
+<h3>Yang berubah sejak dokumen pembanding</h3>
+<ul>
+  <li><b>Data pusat ke cabang</b>: server lokal kini bertanya rutin ke pusat (<i>polling</i> <code>/api/sync/pull</code>). Akun petugas yang dibuat HR di pusat otomatis muncul di cabangnya dan wajib ganti kata sandi saat login pertama; tarif poli bisa mengikuti Master Tarif pusat.</li>
+  <li><b>Data cabang ke pusat lebih lengkap</b>: setiap kiriman membawa penjamin, poli, dokter, asal pendaftaran, dan tanggal kunjungan. Kunjungan batal/tidak datang dikirim sebagai koreksi, booking untuk hari lain dihitung pada tanggal kunjungannya, dan kiriman ganda tidak dihitung dua kali.</li>
+  <li><b>Laporan owner</b>: bauran penjamin (BPJS/Umum/Asuransi) dihitung dari data kunjungan sebenarnya; honor dokter tercatat per dokter; tanggal di server pusat memakai WIB.</li>
+  <li><b>Pendaftaran</b>: tambahan opsional (jenis kelamin, alamat, nomor BPJS, kontak keluarga, IHS), pemeriksaan NIK, rujukan masuk, serta simulasi cek kepesertaan BPJS dan SEP. Semuanya tidak menghalangi alur pendaftaran yang lama.</li>
+  <li><b>Server lokal</b> hanya untuk petugas: alamat landing di server cabang langsung membuka halaman masuk.</li>
+  <li><b>Apotek</b>: kasir penjualan langsung (tunai dengan kembalian, QRIS, debit) dengan struk dan rekap harian; obat keras/narkotika/psikotropika wajib data resep. Buku register narkotika &amp; psikotropika mencatat setiap penerimaan, pengeluaran (no. resep, dokter, nama &amp; alamat pasien), dan penyesuaian, dengan rekap bulanan untuk SIPNAP. Narkotika &amp; psikotropika tidak dijual di toko online.</li>
+  <li><b>Layanan lanjutan (versi dasar)</b>: IGD (triase warna, penanganan, disposisi), rawat inap (kamar &amp; bed, CPPT, visite, pindah kamar, pulang, pelunasan), stok farmasi (penerimaan, stok opname, kartu stok), dan rekam medis (riwayat berobat, resume medis siap cetak, informed consent). Biaya IGD dan rawat inap dibayar di kasir dan terkirim ke pusat.</li>
+</ul>
+
+<h2>3. Portal Pasien</h2>
+<table>
+  <tr><th>Fitur</th><th>ERP</th><th>SimFaskes</th><th>Sistem gabungan</th></tr>
+  <tr class="selesai"><td class="fitur">Landing utama jaringan</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span> <span class="ket">— portal localhost:4200</span></td></tr>
+  <tr class="selesai"><td class="fitur">Landing per klinik dengan tur 3D alur pelayanan</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Buat janji online (pilih tanggal, dokter yang praktik, jam)</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span> <span class="ket">— diteruskan portal ke server cabang</span></td></tr>
+  <tr class="selesai"><td class="fitur">Cek posisi antrean dari HP</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Layar TV ruang tunggu</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Toko apotek online (katalog, keranjang, unggah resep, lacak pesanan)</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+</table>
+
+<h2>4. Pelayanan di Klinik (Server Lokal)</h2>
+<table>
+  <tr><th>Fitur</th><th>ERP</th><th>SimFaskes</th><th>Sistem gabungan</th></tr>
+  <tr class="selesai"><td class="fitur">Daftar pasien baru/lama</td><td class="st sebagian">Sebagian</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— database, cek NIK ganda, periksa NIK, data tambahan opsional, rujukan masuk</span></td></tr>
+  <tr class="selesai"><td class="fitur">Antrean poli (hadir, panggil, batal, tidak hadir)</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span> <span class="ket">— batal/tidak hadir kini juga dikoreksi di pusat</span></td></tr>
+  <tr class="selesai"><td class="fitur">Perawat / triage (tanda vital, keluhan)</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Dokter: SOAP, diagnosis, resep</td><td class="st sebagian">Sebagian</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Laboratorium: order dan hasil</td><td class="st sebagian">Sebagian</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Kasir: tagihan otomatis, pembayaran, BPJS Rp0</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span> <span class="ket">— pembayaran masuk jurnal &amp; honor dokter di pusat</span></td></tr>
+  <tr class="selesai"><td class="fitur">Farmasi klinik: serahkan obat, stok berkurang</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">IGD</td><td class="st sebagian">Sebagian</td><td class="st belum">Belum</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— versi dasar: daftar cepat, triase merah/kuning/hijau/hitam + tanda vital, penanganan dokter, disposisi (pulang/rawat inap/rujuk/meninggal), bayar di kasir</span></td></tr>
+  <tr class="selesai"><td class="fitur">Rawat inap (kamar, CPPT, visite, pulang)</td><td class="st belum">Belum</td><td class="st belum">Belum</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— versi dasar: kamar &amp; bed, admisi (dari IGD/poli/rujukan), CPPT, visite dokter, pindah kamar, pulang dengan rincian biaya, pelunasan</span></td></tr>
+  <tr class="selesai"><td class="fitur">Stok opname outlet</td><td class="st sebagian">Sebagian</td><td class="st belum">Belum</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— farmasi klinik: stok opname, penerimaan barang, kartu stok (setiap mutasi tercatat); opname apotek menyusul</span></td></tr>
+  <tr class="selesai"><td class="fitur">Rekam medis lengkap (RME, resume, informed consent)</td><td class="st belum">Belum</td><td class="st sebagian">Sebagian</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— riwayat berobat (rawat jalan, IGD, rawat inap), resume medis siap cetak, informed consent setuju/menolak</span></td></tr>
+  <tr><td class="fitur">BPJS (cek kepesertaan, VClaim, P-Care, SEP)</td><td class="st belum">Belum</td><td class="st belum">Belum</td><td><span class="sebagian">Sebagian</span><span class="baru">baru</span> <span class="ket">— simulasi cek kepesertaan &amp; SEP (alihkan ke Umum bila tidak aktif); bridging resmi belum</span></td></tr>
+  <tr><td class="fitur">SATUSEHAT (FHIR, IHS)</td><td class="st belum">Belum</td><td class="st belum">Belum</td><td><span class="sebagian">Sebagian</span><span class="baru">baru</span> <span class="ket">— simulasi cari nomor IHS; pengiriman FHIR belum</span></td></tr>
+  <tr class="selesai"><td class="fitur">Login dan hak akses per peran</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— 10 peran; akun dari HR pusat, wajib ganti kata sandi awal</span></td></tr>
+  <tr class="selesai"><td class="fitur">Database per outlet</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span> <span class="ket">— erp_klinikutama, erp_klinikpratama, erp_apotek</span></td></tr>
+</table>
+
+<h2>5. Apotek (Server Lokal)</h2>
+<table>
+  <tr><th>Fitur</th><th>ERP</th><th>SimFaskes</th><th>Sistem gabungan</th></tr>
+  <tr class="selesai"><td class="fitur">Proses pesanan online dan telaah resep</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span> <span class="ket">— penjualan selesai terkirim ke pusat</span></td></tr>
+  <tr class="selesai"><td class="fitur">Kelola stok obat apotek</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Penjualan langsung di kasir toko (OTC)</td><td class="st sebagian">Sebagian</td><td class="st belum">Belum</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— kasir apotek: keranjang, tunai/QRIS/debit, struk cetak, rekap harian per metode; terkirim ke pusat sebagai pendapatan apotek</span></td></tr>
+  <tr class="selesai"><td class="fitur">Catatan narkotika/psikotropika</td><td class="st sebagian">Sebagian</td><td class="st belum">Belum</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— buku register per obat (saldo awal, penerimaan dari PBF, pengeluaran dengan resep, penyesuaian), pencocokan stok vs saldo, rekap bulanan SIPNAP</span></td></tr>
+</table>
+
+<h2>6. Sinkronisasi Cabang dan Pusat</h2>
+<table>
+  <tr><th>Fitur</th><th>ERP</th><th>SimFaskes</th><th>Sistem gabungan</th></tr>
+  <tr class="selesai"><td class="fitur">Penerima data cabang di server pusat</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— kini menyimpan bauran penjamin per tanggal, koreksi batal, anti kiriman ganda</span></td></tr>
+  <tr class="selesai"><td class="fitur">Pengiriman transaksi cabang ke pusat</td><td class="st sebagian">Sebagian</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— pendaftaran, pembatalan, pembayaran, penjualan apotek; data terstruktur</span></td></tr>
+  <tr class="selesai"><td class="fitur">Antrean kiriman saat offline, kirim ulang otomatis</td><td class="st belum">Belum</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Simulasi internet mati untuk demo</td><td class="st sebagian">Sebagian</td><td class="st sudah">Ada</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr><td class="fitur">Data dari pusat ke cabang (tarif, user, transfer stok)</td><td class="st sudah">Ada di pusat</td><td class="st belum">Belum</td><td><span class="sebagian">Sebagian</span><span class="baru">baru</span> <span class="ket">— akun petugas &amp; tarif sudah diambil otomatis; transfer stok belum (obat cabang belum memakai kode KFA)</span></td></tr>
+</table>
+
+<h2>7. Manajemen Pusat (Owner)</h2>
+<p class="ket">Modul manajemen memakai sistem dan data ERP (server pusat), ditampilkan di aplikasi SimFaskes (localhost:4200 &gt; Masuk). Karena itu kolom SimFaskes ditulis "Memakai milik ERP", bukan "Belum".</p>
+<table>
+  <tr><th>Fitur</th><th>ERP</th><th>SimFaskes</th><th>Sistem gabungan</th></tr>
+  <tr class="selesai"><td class="fitur">Login owner/manajemen dengan 2FA</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Dashboard semua outlet, kinerja, notifikasi</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span> <span class="ket">— kunjungan &amp; pendapatan dari data cabang</span></td></tr>
+  <tr class="selesai"><td class="fitur">Manajemen outlet dan lisensi</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">HR: karyawan, user, peran, jadwal, STR/SIP, gaji, rekrutmen</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— user yang dibuat HR kini sampai ke server cabang</span></td></tr>
+  <tr class="selesai"><td class="fitur">Keuangan: kas/bank, penerimaan, pengeluaran, piutang BPJS, hutang, anggaran</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Akunting: COA, jurnal otomatis, buku besar, laporan keuangan, aset, pajak</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span> <span class="ket">— jurnal otomatis dari pembayaran cabang</span></td></tr>
+  <tr class="selesai"><td class="fitur">Purchasing: permintaan, PO, penerimaan, retur, supplier</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Inventory pusat: master KFA, stok konsolidasi, mutasi, batch, expired</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span> <span class="ket">— stok cabang belum terhubung (lihat bagian 6)</span></td></tr>
+  <tr class="selesai"><td class="fitur">GA: aset, kalibrasi, perizinan, kendaraan, vendor</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Marketing: pasien konsolidasi, promo, loyalitas, broadcast, survei</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span></td></tr>
+  <tr class="selesai"><td class="fitur">Laporan konsolidasi dan regulasi</td><td class="st sudah">Ada</td><td class="st sebagian">Sebagian</td><td><span class="sudah">Sudah</span><span class="baru">baru</span> <span class="ket">— bauran penjamin dari data kunjungan sebenarnya</span></td></tr>
+  <tr class="selesai"><td class="fitur">Pengaturan: tarif, keamanan, audit trail, backup</td><td class="st sudah">Ada</td><td class="st">Memakai milik ERP</td><td><span class="sudah">Sudah</span> <span class="ket">— tarif pusat bisa dipakai poli cabang</span></td></tr>
+</table>
+<div class="catatan">
+  <b>Catatan jujur untuk modul manajemen.</b> Modul-modul ini sudah tersedia dan bisa dipakai, tetapi sebagian besar isinya masih <b>data contoh bawaan ERP</b>.
+  Angka yang sudah berasal dari transaksi cabang sungguhan: kunjungan dan pendapatan per outlet, bauran penjamin, jurnal pendapatan otomatis, honor dokter, serta akun petugas.
+</div>
+
+<h2>8. Yang Belum dan Perlu Dilanjutkan</h2>
+<table>
+  <tr><th style="width:6%">No</th><th style="width:38%">Pekerjaan</th><th>Keterangan</th></tr>
+  <tr><td>1</td><td>Transfer stok pusat ke cabang</td><td>Perlu kode KFA di master obat cabang supaya bisa dicocokkan dengan inventory pusat.</td></tr>
+  <tr><td>2</td><td>Laporan SIPNAP ke pusat</td><td>Rekap bulanan register apotek dikirim otomatis ke laporan regulasi ERP (sekarang dicetak dari outlet).</td></tr>
+  <tr><td>3</td><td>Stok opname apotek</td><td>Farmasi klinik sudah; apotek memakai cara yang sama.</td></tr>
+  <tr><td>4</td><td>Kasir apotek tahap lanjut</td><td>Retur penjualan, diskon/promo dari pusat, tutup kasir per shift.</td></tr>
+  <tr><td>5</td><td>Bridging resmi BPJS (VClaim/P-Care) dan SATUSEHAT</td><td>Versi simulasi sudah ada; perlu akun dan kredensial resmi dari klinik.</td></tr>
+  <tr><td>6</td><td>IGD dan rawat inap tahap lanjut</td><td>Versi dasar sudah ada. Berikutnya: resep &amp; obat rawat inap dari farmasi, tindakan &amp; lab masuk tagihan, biaya kamar dibagi per kamar saat pindah, tarif mengikuti Master Tarif pusat.</td></tr>
+  <tr><td>7</td><td>Penyesuaian alur dengan klinik</td><td>Format formulir triase, CPPT, resume, dan informed consent disesuaikan dengan dokumen yang dipakai klinik.</td></tr>
+  <tr><td>8</td><td>Kolom wajib pendaftaran</td><td>Data tambahan sekarang opsional; menunggu keputusan klinik kolom mana yang wajib.</td></tr>
+</table>
+
+</body>
+</html>

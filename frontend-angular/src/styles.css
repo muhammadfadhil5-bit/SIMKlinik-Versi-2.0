@@ -174,3 +174,6 @@ body {
   .kartu-angkat, .kartu-angkat:hover { transform: none; transition: none; }
   .kilau-angka, .pantul { animation: none; }
 }
+
+/* Mode lihat saja (kepala klinik di tugas klinis): isian nonaktif lewat <fieldset disabled>, tombol aksi disembunyikan. */
+.mode-lihat button { display: none !important; }

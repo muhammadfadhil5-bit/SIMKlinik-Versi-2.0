@@ -1,0 +1,86 @@
+@if (auth.memuat() || !auth.user()) {
+  <main class="min-h-screen grid place-items-center">
+    <span class="loading loading-spinner loading-lg text-primary" aria-label="Memeriksa sesi login"></span>
+  </main>
+} @else {
+  <ng-template #isiSamping>
+    <div class="flex h-full flex-col">
+      <div class="h-16 px-5 flex items-center justify-between border-b border-white/10">
+        <app-logo [terang]="true" />
+        <button type="button" class="btn btn-ghost btn-sm btn-square text-white lg:hidden" (click)="buka.set(false)" aria-label="Tutup menu">
+          <lucide-icon [img]="ikon.X" class="size-5" />
+        </button>
+      </div>
+      <nav class="p-3 flex-1 overflow-y-auto" aria-label="Menu petugas">
+        <ul class="space-y-1">
+          @for (m of menu(); track m.to) {
+            <li>
+              <a [routerLink]="['/staff', m.to]" routerLinkActive="bg-secondary text-secondary-content" #rla="routerLinkActive"
+                (click)="buka.set(false)" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors"
+                [class]="rla.isActive ? '' : 'text-white/85 hover:bg-white/10'">
+                <lucide-icon [img]="ikonMenu[m.to]" class="size-[18px]" aria-hidden="true" /> {{ m.label }}
+              </a>
+            </li>
+          }
+          @if (bolehLayar()) {
+          <li>
+            <a routerLink="/layar" target="_blank" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-white/85 hover:bg-white/10">
+              <lucide-icon [img]="ikon.Monitor" class="size-[18px]" aria-hidden="true" /> Layar ruang tunggu
+            </a>
+          </li>
+          }
+        </ul>
+      </nav>
+      <div class="p-3 border-t border-white/10 space-y-1">
+        <button type="button" (click)="keluar()" class="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-white/85 hover:bg-white/10 cursor-pointer">
+          <lucide-icon [img]="ikon.LogOut" class="size-[18px]" aria-hidden="true" /> Keluar
+        </button>
+      </div>
+    </div>
+  </ng-template>
+
+  <div class="min-h-screen lg:pl-60">
+    <aside class="hidden lg:block fixed inset-y-0 left-0 w-60 bg-neutral z-30">
+      <ng-container [ngTemplateOutlet]="isiSamping" />
+    </aside>
+    @if (buka()) {
+      <div class="lg:hidden fixed inset-0 z-50">
+        <button type="button" class="absolute inset-0 bg-black/50" (click)="buka.set(false)" aria-label="Tutup menu"></button>
+        <aside class="absolute inset-y-0 left-0 w-64 bg-neutral">
+          <ng-container [ngTemplateOutlet]="isiSamping" />
+        </aside>
+      </div>
+    }
+    <header class="sticky top-0 z-20 h-16 bg-base-100 border-b border-base-300 flex items-center gap-3 px-4 sm:px-6">
+      <button type="button" class="btn btn-ghost btn-sm btn-square lg:hidden" (click)="buka.set(true)" aria-label="Buka menu">
+        <lucide-icon [img]="ikon.Menu" class="size-5" />
+      </button>
+      @if (outlet.modeOutlet()) {
+        <span class="hidden sm:inline-flex badge badge-ghost gap-1.5"><span class="size-2 rounded-full bg-[#0ca30c]"></span>Server lokal {{ outlet.info().nama }}</span>
+      }
+      <div class="ml-auto text-right min-w-0">
+        <p class="text-sm font-bold truncate">{{ auth.user()?.namaLengkap }}</p>
+        <p class="text-xs text-base-content/70 truncate">{{ namaPeran() }}</p>
+      </div>
+    </header>
+    <main class="p-4 sm:p-6 max-w-7xl mx-auto">
+      @if (petugasKlinik()) { <app-status-poli /> }
+      @if (boleh()) {
+        @if (modeLihat()) {
+          <p role="status" class="mb-4 flex flex-wrap items-center gap-2 text-sm text-base-content/70">
+            <span class="badge badge-info badge-soft font-semibold">Mode lihat saja</span>
+            Tugas klinis: kepala klinik hanya memantau. Isian dinonaktifkan dan tombol aksi disembunyikan.
+          </p>
+        }
+        <router-outlet />
+      } @else {
+        <div class="text-center py-20">
+          <lucide-icon [img]="ikon.Lock" class="size-10 mx-auto text-base-content/40" aria-hidden="true" />
+          <p class="text-xl font-extrabold mt-4">Akses ditolak</p>
+          <p class="text-sm text-base-content/70 mt-1">Peran {{ namaPeran() }} tidak boleh membuka halaman ini.</p>
+          <a [routerLink]="halamanSaya()" class="btn btn-primary mt-5">Ke halaman saya</a>
+        </div>
+      }
+    </main>
+  </div>
+}

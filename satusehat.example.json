@@ -1,0 +1,5 @@
+{
+  "_petunjuk": "Salin file ini menjadi satusehat.json (TIDAK ikut git), isi kredensial dari https://satusehat.kemkes.go.id/platform, lalu jalankan ulang jalankan-erp.ps1. lingkungan: sandbox (uji, data dummy) atau production (data pasien asli). Cabang yang dikosongkan tetap memakai simulasi. JANGAN isi kredensial asli di file contoh ini (ikut git).",
+  "klinikutama": { "lingkungan": "sandbox", "clientId": "", "clientSecret": "", "organizationId": "" },
+  "klinikpratama": { "lingkungan": "sandbox", "clientId": "", "clientSecret": "", "organizationId": "" }
+}

@@ -1,0 +1,246 @@
+<div>
+  <app-info-pasien [k]="k()" />
+  @if (k().catatanKasir) {
+    <p role="alert" class="alert alert-warning alert-soft text-sm mb-3 block"><b>Resep dikembalikan kasir:</b> {{ k().catatanKasir }}. Ubah resep lalu selesaikan pemeriksaan lagi.</p>
+  }
+  @if (substitusi().length) {
+    <div class="alert alert-info alert-soft text-sm mb-3 block">
+      <b>Obat diganti kasir (setara):</b>
+      @for (s of substitusi(); track s.id) { <span class="block">{{ s.namaAsal }} → {{ s.namaBaru }} ×{{ s.jumlah }} · {{ s.alasan }} ({{ s.olehNama }}, {{ jamSub(s.waktu) }})</span> }
+    </div>
+  }
+
+  <!-- Rekam medis: riwayat berobat sebelumnya dan informed consent tindakan (keduanya bisa dibuka-tutup) -->
+  <div class="grid sm:grid-cols-2 gap-2 mb-5">
+    <app-riwayat-berobat [pasienId]="k().pasienId" [kecualiKunjunganId]="k().id" />
+    <app-informed-consent konteks="RJ" [refId]="k().id" />
+  </div>
+
+  @if (vital().length) {
+    <dl class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-5">
+      @for (v of vital(); track v[0]) {
+        <div class="rounded-lg p-2.5" [class]="v[0] === 'Alergi' && punyaAlergi(v[1]) ? 'bg-error/10 text-error' : 'bg-base-200'">
+          <dt class="text-xs opacity-75">{{ v[0] }}</dt><dd class="font-bold text-sm">{{ v[1] }}</dd>
+        </div>
+      }
+    </dl>
+  }
+
+  @if (hasilLab().length) {
+    <div class="rounded-box border border-primary bg-primary/5 p-4 mb-5">
+      <h3 class="font-extrabold text-sm">Hasil laboratorium tervalidasi</h3>
+      <ul class="text-sm mt-2 space-y-1">
+        @for (l of hasilLab(); track l.id) {
+          <li class="flex justify-between items-center gap-3">
+            <span>{{ l.nama }}@if (l.periksaUlang) { <span class="badge badge-info badge-xs ml-1">diulang {{ l.periksaUlang }}×</span> }
+              @for (r of riwayatDari(l.id); track $index) { <span class="block text-xs text-base-content/60">Sebelumnya: {{ r.hasilLama }} · {{ r.alasan }} ({{ r.oleh }})</span> }
+            </span>
+            <span class="flex items-center gap-2"><b>{{ l.hasil }}</b>
+              @if (!lihat()) { <button type="button" class="btn btn-ghost btn-xs" (click)="periksaUlang(l.id, l.nama)">Periksa ulang</button> }</span>
+          </li>
+        }
+      </ul>
+    </div>
+  }
+
+  <!-- Kepala klinik membuka halaman ini hanya untuk memantau: semua isian dan tombol dinonaktifkan. -->
+  <fieldset class="contents" [disabled]="lihat()" [class.mode-lihat]="lihat()">
+  <div class="grid sm:grid-cols-2 gap-3">
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Subjektif</span><textarea class="textarea w-full" rows="2" name="subjektif" [(ngModel)]="soap.subjektif"></textarea></label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Objektif</span><textarea class="textarea w-full" rows="2" name="objektif" [(ngModel)]="soap.objektif"></textarea></label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Asesmen<span class="text-error"> *</span></span><textarea class="textarea w-full" rows="2" name="asesmen" [(ngModel)]="soap.asesmen"></textarea></label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Rencana</span><textarea class="textarea w-full" rows="2" name="rencana" [(ngModel)]="soap.rencana"></textarea></label>
+    <!-- Diagnosis ICD-10: ketik kode atau nama, lalu pilih dari daftar -->
+    <label class="block sm:col-span-2">
+      <span class="block text-sm font-semibold mb-1.5">Diagnosis utama (ICD-10)<span class="text-error"> *</span></span>
+      <input class="input w-full" name="diagnosisUtama" list="daftar-icd10" placeholder="Ketik kode atau nama, mis. J06 atau ISPA" [(ngModel)]="diagnosisTeks" />
+      @if (diagnosisTeks && !diagnosis()) { <span class="block text-xs text-warning mt-1">Pilih dari daftar supaya kodenya tercatat.</span> }
+    </label>
+    <div class="sm:col-span-2">
+      <span class="block text-sm font-semibold mb-1.5">Diagnosis tambahan <span class="font-normal text-base-content/60">(opsional)</span></span>
+      <div class="flex gap-2">
+        <input class="input flex-1" name="diagnosisTambahan" list="daftar-icd10" placeholder="Mis. I10 hipertensi" [(ngModel)]="tambahanTeks" />
+        <button type="button" class="btn btn-outline btn-primary" (click)="tambahDiagnosis()"><lucide-icon [img]="ikon.Plus" class="size-4" /> Tambah</button>
+      </div>
+      @if (diagnosisTambahan().length) {
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          @for (d of diagnosisTambahan(); track d) {
+            <span class="badge badge-outline gap-1 h-auto py-1">{{ labelIcd(d) }}
+              <button type="button" class="cursor-pointer" [attr.aria-label]="'Hapus diagnosis ' + d" (click)="hapusDiagnosis(d)">✕</button></span>
+          }
+        </div>
+      }
+    </div>
+    <datalist id="daftar-icd10">@for (d of icd10; track d.kode) { <option [value]="d.kode + ' · ' + d.nama"></option> }</datalist>
+  </div>
+
+  <!-- Tindakan: satu panel. Hanya tindakan rawat jalan yang dipetakan ke poli kunjungan ini; dokter pemeriksa otomatis jadi pelaksana. -->
+  @if (tindakan().length) {
+    <!-- Kunjungan lama (sebelum panel tindakan): tindakan yang sudah dipilih tetap ditagih kasir. -->
+    <h3 class="font-extrabold mt-6">Tindakan (dipilih sebelumnya)</h3>
+    <ul class="mt-2 divide-y divide-base-300 border border-base-300 rounded-lg">
+      @for (t of tindakan(); track t.id) {
+        <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+          <span><b>{{ t.nama }}</b>@if (t.kode) { <span class="text-base-content/60"> · ICD-9 {{ t.kode }}</span> } · {{ t.jumlah }}x</span>
+          <button type="button" class="btn btn-ghost btn-xs btn-square text-error" [attr.aria-label]="'Hapus ' + t.nama" (click)="hapusTindakan(t.id)">
+            <lucide-icon [img]="ikon.Trash2" class="size-4" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+  <app-tindakan-layanan konteks="RJ" [refId]="k().id" [aktif]="!lihat()" />
+
+  <div class="flex flex-wrap items-center justify-between gap-2 mt-6">
+    <h3 class="font-extrabold">Resep</h3>
+    <div role="tablist" class="tabs tabs-box tabs-sm">
+      <button type="button" role="tab" class="tab" [class.tab-active]="!modeRacikan()" (click)="modeRacikan.set(false)">Obat jadi</button>
+      <button type="button" role="tab" class="tab" [class.tab-active]="modeRacikan()" (click)="modeRacikan.set(true)">Racikan</button>
+    </div>
+  </div>
+  @if (punyaAlergi(k().alergi)) {
+    <p class="text-xs text-error font-semibold mt-1">Pasien alergi: {{ k().alergi }}. Obat yang cocok dengan alergi akan diberi peringatan.</p>
+  }
+  @if (modeRacikan()) {
+    <!-- Racikan: jumlah tiap obat = total untuk seluruh racikan, lalu dibagi ke sejumlah bungkus/kapsul -->
+    <div class="rounded-box border border-base-300 p-3 mt-2 space-y-3">
+      <div class="grid sm:grid-cols-[1.5fr_100px_auto] gap-2 items-end">
+        <label class="block">
+          <span class="block text-sm font-semibold mb-1.5">Obat penyusun</span>
+          <select class="select w-full" name="obatRacikan" [(ngModel)]="kompItem.obatId">
+            @for (o of klinik.obat(); track o.id) { <option [ngValue]="o.id">{{ o.nama }} (stok {{ o.stok }})</option> }
+          </select>
+        </label>
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Jumlah total</span><input type="number" min="1" class="input w-full" name="jumlahKomponen" [(ngModel)]="kompItem.jumlah" /></label>
+        <button type="button" class="btn btn-outline btn-primary" (click)="tambahKomponen()"><lucide-icon [img]="ikon.Plus" class="size-4" /> Obat</button>
+      </div>
+      @if (komponen().length) {
+        <ul class="text-sm space-y-1">
+          @for (c of komponen(); track c.obatId) {
+            <li class="flex items-center justify-between gap-2 rounded bg-base-200 px-2 py-1">
+              <span>{{ c.nama }} · {{ c.jumlah }}</span>
+              <button type="button" class="btn btn-ghost btn-xs btn-square text-error" [attr.aria-label]="'Hapus ' + c.nama" (click)="hapusKomponen(c.obatId)"><lucide-icon [img]="ikon.Trash2" class="size-3.5" /></button>
+            </li>
+          }
+        </ul>
+      }
+      <div class="grid sm:grid-cols-[120px_110px_1.5fr_auto] gap-2 items-end">
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Bentuk</span>
+          <select class="select w-full" name="bentukRacikan" [(ngModel)]="rac.bentuk">
+            <option value="puyer">Puyer</option><option value="kapsul">Kapsul</option><option value="salep">Salep</option><option value="sirup">Sirup</option>
+          </select></label>
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Jumlah dibagi</span><input type="number" min="1" class="input w-full" name="bungkus" [(ngModel)]="rac.bungkus" /></label>
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Aturan pakai</span><input class="input w-full" name="aturanRacikan" [(ngModel)]="rac.aturan" /></label>
+        <button type="button" class="btn btn-primary" (click)="simpanRacikan()">Masukkan ke resep</button>
+      </div>
+    </div>
+  } @else {
+  <div class="grid sm:grid-cols-[1.5fr_80px_1.3fr_auto] gap-2 mt-2 items-end">
+    <label class="block">
+      <span class="block text-sm font-semibold mb-1.5">Obat</span>
+      <select class="select w-full" name="obat" [(ngModel)]="item.obatId">
+        @for (o of klinik.obat(); track o.id) { <option [ngValue]="o.id">{{ o.nama }}</option> }
+      </select>
+    </label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Jumlah</span><input type="number" min="1" class="input w-full" name="jumlah" [(ngModel)]="item.jumlah" /></label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Aturan pakai</span><input class="input w-full" name="aturan" [(ngModel)]="item.aturan" /></label>
+    <button type="button" class="btn btn-primary btn-outline" (click)="tambahObat()"><lucide-icon [img]="ikon.Plus" class="size-4" /> Tambah</button>
+  </div>
+  }
+  @if (resep().length) {
+    <ul class="mt-3 divide-y divide-base-300 border border-base-300 rounded-lg">
+      @for (r of resep(); track r.obatId) {
+        <li class="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+          <span><b>{{ r.nama }}</b> · {{ r.jumlah }}@if (r.racikan) { {{ r.racikan.bentuk }} } · {{ r.aturan }}
+            @if (r.peringatanAlergi) { <span class="block text-xs text-error font-semibold">⚠ {{ r.peringatanAlergi }}</span> }</span>
+          <button type="button" class="btn btn-ghost btn-xs btn-square text-error" [attr.aria-label]="'Hapus ' + r.nama" (click)="hapusObat(r.obatId)">
+            <lucide-icon [img]="ikon.Trash2" class="size-4" />
+          </button>
+        </li>
+      }
+    </ul>
+  }
+
+  <h3 class="font-extrabold mt-6">Order laboratorium dan radiologi</h3>
+  <div class="grid sm:grid-cols-2 gap-1 mt-2">
+    @for (l of pemeriksaanLab(); track l.id) {
+      <label class="flex items-center gap-2.5 text-sm py-1 cursor-pointer">
+        <input type="checkbox" class="checkbox checkbox-sm checkbox-primary" [checked]="lab().includes(l.id)" (change)="centangLab(l.id, $any($event.target).checked)" />
+        {{ l.nama }}
+      </label>
+    }
+  </div>
+
+  <h3 class="font-extrabold mt-6">Resume medis <span class="font-normal text-sm text-base-content/60">(opsional, bisa dicetak dari riwayat berobat)</span></h3>
+  <div class="grid sm:grid-cols-2 gap-3 mt-2">
+    <label class="block sm:col-span-2"><span class="block text-sm font-semibold mb-1.5">Ringkasan pemeriksaan</span><textarea class="textarea w-full" rows="2" name="resumeRingkasan" maxlength="1000" [(ngModel)]="resume.ringkasan"></textarea></label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Instruksi untuk pasien</span><textarea class="textarea w-full" rows="2" name="resumeInstruksi" maxlength="1000" [(ngModel)]="resume.instruksi"></textarea></label>
+    <label class="block"><span class="block text-sm font-semibold mb-1.5">Kontrol</span><input class="input w-full" name="resumeKontrol" maxlength="100" placeholder="mis. 3 hari lagi bila belum membaik" [(ngModel)]="resume.kontrol" /></label>
+  </div>
+
+  <!-- Surat dokter: dicetak dari sini, isian tersimpan di kunjungan -->
+  <h3 class="font-extrabold mt-6">Surat</h3>
+  <div class="flex flex-wrap gap-2 mt-2">
+    <button type="button" class="btn btn-sm" [class.btn-active]="suratBuka() === 'sakit'" (click)="suratBuka.set(suratBuka() === 'sakit' ? null : 'sakit')">Surat sakit</button>
+    <button type="button" class="btn btn-sm" [class.btn-active]="suratBuka() === 'sehat'" (click)="suratBuka.set(suratBuka() === 'sehat' ? null : 'sehat')">Surat keterangan sehat</button>
+    <button type="button" class="btn btn-sm" [class.btn-active]="suratBuka() === 'rujukan'" (click)="suratBuka.set(suratBuka() === 'rujukan' ? null : 'rujukan')">Rujukan keluar</button>
+  </div>
+  @switch (suratBuka()) {
+    @case ('sakit') {
+      <div class="rounded-box border border-base-300 p-3 mt-2 grid sm:grid-cols-[160px_120px_1fr] gap-2 items-end">
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Mulai istirahat</span><input type="date" class="input w-full" name="sakitMulai" [(ngModel)]="sakit.mulai" /></label>
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Lama (hari)</span><input type="number" min="1" max="30" class="input w-full" name="sakitHari" [(ngModel)]="sakit.hari" /></label>
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Catatan (opsional)</span><input class="input w-full" name="sakitCatatan" maxlength="200" [(ngModel)]="sakit.catatan" /></label>
+
+        @if (suratJenis('SAKIT'); as sk) {
+          <p class="text-sm sm:col-span-3">Status: <b>{{ labelSurat[sk.status] }}</b> ({{ sk.nomor }})@if (sk.status === 'DIKEMBALIKAN') { <span class="text-error"> · dikembalikan pendaftaran: {{ sk.catatanKembali }}</span> }@if (sk.status === 'DICETAK') { <span class="text-success"> · sudah dicetak di pendaftaran</span> }</p>
+        }
+        <button type="button" class="btn btn-primary sm:col-span-3" [disabled]="lihat() || suratJenis('SAKIT')?.status === 'DICETAK'" (click)="ajukanSurat('sakit')">{{ suratJenis('SAKIT') ? 'Simpan perubahan & ajukan lagi' : 'Ajukan surat sakit ke pendaftaran' }}</button>
+      </div>
+    }
+    @case ('sehat') {
+      <div class="rounded-box border border-base-300 p-3 mt-2 grid sm:grid-cols-2 gap-2 items-end">
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Keperluan</span><input class="input w-full" name="sehatKeperluan" maxlength="150" placeholder="Mis. melamar pekerjaan" [(ngModel)]="sehat.keperluan" /></label>
+        <label class="block"><span class="block text-sm font-semibold mb-1.5">Hasil</span>
+          <select class="select w-full" name="sehatHasil" [(ngModel)]="sehat.hasil"><option value="SEHAT">Sehat</option><option value="TIDAK_SEHAT">Tidak sehat</option></select></label>
+        <label class="block sm:col-span-2"><span class="block text-sm font-semibold mb-1.5">Catatan (opsional)</span><input class="input w-full" name="sehatCatatan" maxlength="200" placeholder="Mis. tidak buta warna" [(ngModel)]="sehat.catatan" /></label>
+
+        @if (suratJenis('SEHAT'); as sk) {
+          <p class="text-sm sm:col-span-2">Status: <b>{{ labelSurat[sk.status] }}</b> ({{ sk.nomor }})@if (sk.status === 'DIKEMBALIKAN') { <span class="text-error"> · dikembalikan pendaftaran: {{ sk.catatanKembali }}</span> }@if (sk.status === 'DICETAK') { <span class="text-success"> · sudah dicetak di pendaftaran</span> }</p>
+        }
+        <button type="button" class="btn btn-primary sm:col-span-2" [disabled]="lihat() || suratJenis('SEHAT')?.status === 'DICETAK'" (click)="ajukanSurat('sehat')">{{ suratJenis('SEHAT') ? 'Simpan perubahan & ajukan lagi' : 'Ajukan surat sehat ke pendaftaran' }}</button>
+      </div>
+    }
+    @case ('rujukan') {
+      <!-- Rujukan: dokter mengisi bagian medis + usulan tujuan, lalu diajukan; pendaftaran mengonfirmasi ke pasien, memfinalkan, dan mencetak. -->
+      <app-rujukan-dokter [kunjunganId]="k().id" [diagnosis]="labelDiagnosis()" [aktif]="!lihat()" />
+    }
+  }
+
+  @if (outlet.info().rawatInap) {
+    <!-- Rawat inap langsung dari poli -->
+    <div class="mt-6">
+      <button type="button" class="btn btn-sm btn-ghost px-0" (click)="bukaRawatInap.set(!bukaRawatInap())">{{ bukaRawatInap() ? '▲' : '▼' }} Pasien perlu rawat inap?</button>
+      @if (bukaRawatInap()) {
+        <div class="rounded-box border border-warning/50 bg-warning/5 p-3 mt-2 flex flex-wrap gap-2 items-end">
+          <label class="block flex-1 min-w-56"><span class="block text-sm font-semibold mb-1.5">Kamar</span>
+            <select class="select w-full" name="kamarRi" [(ngModel)]="kamarId">
+              <option [ngValue]="null">Pilih kamar</option>
+              @for (r of kamar(); track r.id) { <option [ngValue]="r.id" [disabled]="r.terisi >= r.jumlahBed">{{ r.nama }} ({{ r.jumlahBed - r.terisi }} bed kosong)</option> }
+            </select></label>
+          <div class="block flex-1 min-w-56"><span class="block text-sm font-semibold mb-1.5">Penjamin rawat inap</span>
+            <app-pilih-penjamin [pasienId]="k().pasienId" [bawaan]="k().penjamin" (pilihan)="penjaminRi = $event" /></div>
+          <button type="button" class="btn btn-warning" [disabled]="proses()" (click)="rawatInap()">Rawat inapkan</button>
+          <p class="text-xs text-base-content/70 w-full">Diagnosis utama dipakai sebagai diagnosis masuk. Kunjungan poli ini tetap diteruskan ke kasir (konsultasi, tindakan, obat).</p>
+        </div>
+      }
+    </div>
+  }
+
+  @if (galat()) { <p role="alert" class="text-sm text-error font-semibold mt-4">{{ galat() }}</p> }
+  <div class="flex flex-wrap gap-2 mt-5">
+    <button type="button" class="btn btn-primary" (click)="selesai()">Selesai periksa</button>
+    <button type="button" class="btn btn-outline btn-primary" (click)="kirimLab()">Kirim ke laboratorium</button>
+  </div>
+  </fieldset>
+</div>

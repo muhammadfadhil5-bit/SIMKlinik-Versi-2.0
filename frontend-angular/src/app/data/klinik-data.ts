@@ -1,16 +1,7 @@
 // Data tetap untuk halaman petugas, ditambah data yang belum memiliki API.
 
-export const ICD10 = [
-  { kode: 'J06.9', nama: 'Infeksi saluran pernapasan atas akut' },
-  { kode: 'K29.7', nama: 'Gastritis' },
-  { kode: 'I10', nama: 'Hipertensi esensial' },
-  { kode: 'E11.9', nama: 'Diabetes melitus tipe 2' },
-  { kode: 'A09', nama: 'Diare dan gastroenteritis' },
-  { kode: 'K04.0', nama: 'Pulpitis' },
-  { kode: 'K02.9', nama: 'Karies gigi' },
-  { kode: 'Z34.9', nama: 'Pengawasan kehamilan normal' },
-  { kode: 'R50.9', nama: 'Demam' },
-];
+// Daftar diagnosis ICD-10 dipindah ke data/icd10.ts (lebih lengkap); diekspor ulang di sini untuk halaman lama.
+export { ICD10 } from './icd10';
 
 
 /** Daftar pemeriksaan untuk ditampilkan di halaman publik. Harga dan daftar resmi ada di tabel pemeriksaan_lab. */
@@ -43,7 +34,7 @@ export const STATUS: Record<string, InfoStatus> = {
 export const ALUR_STATUS = ['REGISTERED', 'WAITING', 'TRIAGE', 'IN_CONSULTATION', 'BILLING', 'COMPLETED'];
 
 export const PERAN = [
-  { id: 'SuperAdmin', username: 'superadmin', nama: 'Super Admin', tugas: 'Master data dan pengaturan' },
+  { id: 'Admin', username: 'admin', nama: 'Admin Cabang', tugas: 'Akun staf, jadwal dokter, master layanan, pengaturan cabang' },
   { id: 'Owner', username: 'owner', nama: 'Owner', tugas: 'Dashboard dan laporan' },
   { id: 'KepalaKlinik', username: 'kepalaklinik', nama: 'Kepala Klinik', tugas: 'Monitoring operasional' },
   { id: 'Pendaftaran', username: 'pendaftaran', nama: 'Petugas Pendaftaran', tugas: 'Pasien, kunjungan, antrean' },

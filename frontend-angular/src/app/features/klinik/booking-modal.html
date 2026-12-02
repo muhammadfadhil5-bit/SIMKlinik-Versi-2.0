@@ -1,0 +1,195 @@
+<div class="modal modal-open modal-bottom sm:modal-middle" role="dialog" aria-modal="true" aria-labelledby="judul-janji">
+  <div class="modal-box w-full sm:max-w-2xl p-0 max-h-[92vh] flex flex-col">
+    <div class="flex items-center justify-between px-5 sm:px-6 pt-5">
+      <h2 id="judul-janji" class="text-xl font-extrabold">{{ tiket() ? 'Janji berhasil dibuat' : 'Buat janji' }}</h2>
+      <button type="button" class="btn btn-ghost btn-sm btn-square" (click)="tutup.emit()" aria-label="Tutup">
+        <lucide-icon [img]="ikon.X" class="size-5" />
+      </button>
+    </div>
+
+    @if (!tiket()) {
+      <ol class="flex gap-1.5 px-5 sm:px-6 pt-4" [attr.aria-label]="'Langkah ' + (langkah() + 1) + ' dari ' + namaLangkah.length">
+        @for (l of namaLangkah; track l; let i = $index) {
+          <li class="flex-1 min-w-0">
+            <span class="block h-1.5 rounded-full" [class]="i <= langkah() ? 'bg-primary' : 'bg-base-300'"></span>
+            <span class="hidden sm:block text-xs mt-1.5 truncate" [class]="i === langkah() ? 'font-bold' : 'text-base-content/60'">{{ l }}</span>
+          </li>
+        }
+      </ol>
+    }
+
+    <div class="px-5 sm:px-6 py-5 overflow-y-auto flex-1">
+      @if (galatKirim()) {
+        <p role="alert" class="alert alert-error alert-soft text-sm mb-4">{{ galatKirim() }}</p>
+      }
+
+      @if (tiket(); as t) {
+        <!-- Tiket berhasil dibuat -->
+        <div class="text-center">
+          <div class="inline-block rounded-box border border-base-300 p-5 w-full max-w-sm">
+            <p class="text-sm text-base-content/70">Kode booking</p>
+            <p class="text-4xl font-extrabold text-primary tabular-nums mt-1 tracking-wider">{{ t.tiket }}</p>
+            <p role="note" class="alert alert-info alert-soft text-xs text-left mt-3">
+              Ini belum nomor antrean. Saat tiba di klinik, tunjukkan kode ini ke petugas pendaftaran.
+              Nomor antrean diberikan saat itu, sesuai urutan kedatangan. Datanglah sebelum jam janji.
+            </p>
+            <div class="flex justify-center my-4 size-32 mx-auto" role="img" [attr.aria-label]="'Kode QR tiket ' + t.tiket" [innerHTML]="qr()"></div>
+            <dl class="text-sm text-left space-y-1.5 border-t border-dashed border-base-300 pt-3">
+              <div class="flex justify-between gap-3"><dt class="text-base-content/70">Layanan</dt><dd class="font-semibold text-right">{{ data().namaPoli(poliId()) }}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-base-content/70">Dokter</dt><dd class="font-semibold text-right">{{ dokter()?.nama }}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-base-content/70">Jadwal</dt><dd class="font-semibold text-right">{{ tanggalPanjang(t.tanggal) }}, {{ t.jamJanji }}</dd></div>
+              <div class="flex justify-between gap-3"><dt class="text-base-content/70">Pembayaran</dt><dd class="font-semibold text-right">{{ t.metode }}</dd></div>
+            </dl>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2 justify-center mt-5">
+            <a routerLink="/antrean" [queryParams]="{ cabang: kodeCabang(), tiket: t.tiket, tanggal: t.tanggal }" class="btn btn-primary">Pantau booking</a>
+            <button type="button" class="btn btn-ghost" (click)="tutup.emit()">Selesai</button>
+          </div>
+        </div>
+      } @else {
+        @switch (langkah()) {
+          @case (0) {
+            <div class="space-y-3">
+              <p class="font-semibold">Pilih layanan yang Anda butuhkan</p>
+              <app-status-poli [sumber]="data()" />
+              @for (p of poliAktif(); track p.id) {
+                <button type="button" (click)="pilihPoli(p.id)" [attr.aria-pressed]="poliId() === p.id"
+                  class="w-full text-left rounded-box border p-4 transition-colors cursor-pointer"
+                  [class]="poliId() === p.id ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-base-300 hover:border-primary/50'">
+                  <span class="flex justify-between gap-3 font-bold"><span>{{ p.nama }}</span><span class="text-primary whitespace-nowrap">{{ rupiah(p.tarif) }}</span></span>
+                  <span class="block text-sm text-base-content/70 mt-1">{{ p.deskripsi }}</span>
+                </button>
+              }
+            </div>
+          }
+          @case (1) {
+            <div>
+              <p class="font-semibold">Pilih tanggal</p>
+              <p class="text-sm text-base-content/70 mt-1 mb-3">
+                @if (dokterDariKartu(); as d) { Hari praktik {{ d.nama }}: <b>{{ hariPraktik(d) }}</b>, pukul {{ d.jam[0] }} sampai {{ d.jam[d.jam.length - 1] }}. }
+                @else { Hanya tanggal yang ada dokter {{ layanan()?.nama }} praktik yang bisa dipilih. }
+              </p>
+              <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                @for (h of hariTersedia(); track h.iso) {
+                  <button type="button" (click)="pilihTanggal(h.iso)" [attr.aria-pressed]="tanggal() === h.iso" [disabled]="!!h.alasan"
+                    [attr.title]="h.alasan ? 'Hari ini: ' + h.alasan.toLowerCase() : null"
+                    class="w-full rounded-box border p-3 transition-colors text-center"
+                    [class]="h.alasan ? 'border-base-300 bg-base-200/60 text-base-content/45 cursor-not-allowed'
+                      : tanggal() === h.iso ? 'border-primary bg-primary/10 ring-1 ring-primary cursor-pointer' : 'border-base-300 hover:border-primary/50 cursor-pointer'">
+                    <span class="block text-xs">{{ h.iso === hariIni ? 'Hari ini' : h.hari }}</span>
+                    <span class="block text-xl font-extrabold">{{ h.tanggal }}</span>
+                    <span class="block text-xs">{{ h.alasan ?? h.bulan }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+          }
+          @case (2) {
+            <div class="space-y-3">
+              <p class="font-semibold">Pilih dokter yang praktik pada {{ tanggalPanjang(tanggal()!) }}</p>
+              @for (d of dokterPadaTanggal(); track d.id) {
+                <button type="button" (click)="pilihDokter(d)" [attr.aria-pressed]="dokterId() === d.id"
+                  class="w-full text-left rounded-box border p-4 transition-colors cursor-pointer"
+                  [class]="dokterId() === d.id ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-base-300 hover:border-primary/50'">
+                  <span class="block font-bold">{{ d.nama }}</span>
+                  <span class="block text-sm text-base-content/70">{{ d.spesialisasi }} · pukul {{ d.jam[0] }} sampai {{ d.jam[d.jam.length - 1] }}</span>
+                </button>
+              } @empty {
+                <p role="status" class="rounded-box border border-warning/40 bg-warning/10 p-3 text-sm">Tidak ada dokter yang praktik pada tanggal ini. Kembali dan pilih tanggal lain.</p>
+              }
+              @if (dokter(); as d) {
+                <p class="font-semibold pt-2">Pilih jam</p>
+                <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                  @for (j of d.jam; track j) {
+                    <button type="button" [disabled]="jamPenuh(j)" [attr.aria-pressed]="jam() === j" (click)="jam.set(j)"
+                      class="btn btn-sm h-10" [class]="jam() === j ? 'btn-primary' : 'btn-outline border-base-300'">
+                      {{ j }}@if (jamPenuh(j)) {<span class="sr-only"> penuh</span>}
+                    </button>
+                  }
+                </div>
+                <p class="text-xs text-base-content/70">Jam yang tidak bisa dipilih sudah penuh atau sudah lewat.</p>
+              }
+            </div>
+          }
+          @case (3) {
+            <div class="grid sm:grid-cols-2 gap-4">
+              <label class="block sm:col-span-2">
+                <span class="block text-sm font-semibold mb-1.5">Nama lengkap<span class="text-error"> *</span></span>
+                <input class="input w-full" [class.input-error]="galat()['nama']" name="nama" [(ngModel)]="form.nama" autocomplete="name" />
+                @if (galat()['nama']) { <span class="block text-xs text-error mt-1">{{ galat()['nama'] }}</span> }
+              </label>
+              <label class="block">
+                <span class="block text-sm font-semibold mb-1.5">NIK<span class="text-error"> *</span></span>
+                <input class="input w-full" [class.input-error]="galat()['nik']" name="nik" [(ngModel)]="form.nik" inputmode="numeric" maxlength="16" />
+                @if (galat()['nik']) { <span class="block text-xs text-error mt-1">{{ galat()['nik'] }}</span> }
+              </label>
+              <label class="block">
+                <span class="block text-sm font-semibold mb-1.5">Tanggal lahir<span class="text-error"> *</span></span>
+                <input type="date" class="input w-full" [class.input-error]="galat()['tglLahir']" name="tglLahir" [(ngModel)]="form.tglLahir" [max]="hariIni" />
+                @if (galat()['tglLahir']) { <span class="block text-xs text-error mt-1">{{ galat()['tglLahir'] }}</span> }
+              </label>
+              <label class="block">
+                <span class="block text-sm font-semibold mb-1.5">Nomor HP<span class="text-error"> *</span></span>
+                <input class="input w-full" [class.input-error]="galat()['hp']" name="hp" [(ngModel)]="form.hp" inputmode="tel" maxlength="13" autocomplete="tel" />
+                @if (galat()['hp']) { <span class="block text-xs text-error mt-1">{{ galat()['hp'] }}</span> }
+              </label>
+              <label class="block">
+                <span class="block text-sm font-semibold mb-1.5">Penjamin</span>
+                <select class="select w-full" name="penjamin" [(ngModel)]="form.penjamin">
+                  @for (p of daftarPenjamin; track p) { <option [value]="p">{{ p }}</option> }
+                </select>
+              </label>
+              <label class="block sm:col-span-2">
+                <span class="block text-sm font-semibold mb-1.5">Keluhan singkat</span>
+                <textarea class="textarea w-full" rows="2" name="keluhan" [(ngModel)]="form.keluhan"></textarea>
+              </label>
+            </div>
+          }
+          @default {
+            <div>
+              @if (layanan(); as l) {
+                <div class="rounded-box bg-base-200 p-4 text-sm space-y-1.5 mb-4">
+                  <div class="flex justify-between gap-3"><span class="text-base-content/70">{{ l.nama }}</span><span class="font-semibold">{{ rupiah(l.tarif) }}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-base-content/70">Jadwal</span><span class="font-semibold text-right">{{ tanggalPanjang(tanggal()!) }}, {{ jam() }}</span></div>
+                </div>
+              }
+              @if (form.penjamin === 'BPJS Kesehatan') {
+                <p class="rounded-box border border-primary bg-primary/10 p-4 text-sm"><b>Ditanggung BPJS Kesehatan.</b> Bawa kartu peserta saat datang ke klinik.</p>
+              } @else {
+                <p class="font-semibold mb-3">Pilih metode pembayaran</p>
+                <div class="grid sm:grid-cols-2 gap-2">
+                  @for (m of daftarMetode; track m) {
+                    <button type="button" (click)="metode.set(m)" [attr.aria-pressed]="metode() === m"
+                      class="w-full text-left rounded-box border p-4 transition-colors cursor-pointer"
+                      [class]="metode() === m ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-base-300 hover:border-primary/50'">
+                      <span class="font-semibold text-sm">{{ m }}</span>
+                    </button>
+                  }
+                </div>
+                <p class="text-xs text-base-content/70 mt-3">Pembayaran masih simulasi, tidak ada uang yang ditagih.</p>
+              }
+            </div>
+          }
+        }
+      }
+    </div>
+
+    @if (!tiket()) {
+      <div class="flex justify-between gap-2 px-5 sm:px-6 py-4 border-t border-base-300">
+        <button type="button" class="btn btn-ghost" (click)="kembali()" [disabled]="langkah() === 0">
+          <lucide-icon [img]="ikon.ArrowLeft" class="size-4" /> Kembali
+        </button>
+        <button type="button" class="btn btn-primary" (click)="lanjut()" [disabled]="!bolehLanjut() || mengirim()">
+          @if (mengirim()) {
+            Mengirim...
+          } @else if (langkah() === 4) {
+            Konfirmasi janji <lucide-icon [img]="ikon.Check" class="size-4" />
+          } @else {
+            Lanjut <lucide-icon [img]="ikon.ArrowRight" class="size-4" />
+          }
+        </button>
+      </div>
+    }
+  </div>
+  <button type="button" class="modal-backdrop" (click)="tutup.emit()" aria-label="Tutup"></button>
+</div>

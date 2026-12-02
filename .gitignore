@@ -491,3 +491,11 @@ docs/Laporan_File_Proyek_SimFaskes_19-11-2026.pdf
 # Pengaturan pribadi Claude Code dan cadangan Blender
 .claude/settings.local.json
 *.blend1
+
+# Hasil build untuk jalankan-erp.ps1
+.erp-run/
+.erp-db/
+
+# Token sinkron cabang (rahasia, jangan di-commit)
+token-sinkron.json
+satusehat.json
