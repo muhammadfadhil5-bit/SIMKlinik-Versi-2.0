@@ -33,9 +33,25 @@ if (-not $mariadb) { throw "MariaDB Laragon tidak ditemukan (C:\laragon\bin\mysq
 $binDb = Split-Path $mariadb.FullName
 $folderDb = Join-Path $root ".erp-db"
 
-$dipakai = @($PortPortal, 5180, 5181, 5182, 5183) | Where-Object { Get-NetTCPConnection -LocalPort $_ -State Listen -ErrorAction SilentlyContinue }
-if ($dipakai) {
-    throw "Port $($dipakai -join ', ') sedang dipakai. Tutup dulu jendela server ERP sebelumnya, dan matikan web SimFaskes lama (npm run start) yang memakai port 4200."
+$portErp = @($PortPortal, 5180, 5181, 5182, 5183)
+# Proses Angular/Node yang baru berhenti kadang masih melepas socket beberapa detik.
+# Cek ulang sebentar supaya tidak gagal karena listener transien, lalu tampilkan proses pemiliknya bila memang bentrok.
+$pendengar = @()
+for ($coba = 0; $coba -lt 4; $coba++) {
+    $pendengar = @($portErp | ForEach-Object {
+        $port = $_
+        Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
+            ForEach-Object {
+                $proses = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
+                [PSCustomObject]@{ Port = $port; Pid = $_.OwningProcess; Proses = $proses.ProcessName }
+            }
+    })
+    if (-not $pendengar) { break }
+    if ($coba -lt 3) { Start-Sleep -Seconds 1 }
+}
+if ($pendengar) {
+    $rincian = $pendengar | ForEach-Object { "port $($_.Port) (PID $($_.Pid), $($_.Proses))" }
+    throw "Port ERP masih dipakai: $($rincian -join '; '). Tutup proses tersebut, lalu jalankan ulang skrip."
 }
 
 if (-not (Test-Path (Join-Path $ErpFolder "servercloud\backend\sync-hub.mjs"))) {
