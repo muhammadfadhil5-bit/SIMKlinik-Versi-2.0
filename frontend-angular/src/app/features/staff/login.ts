@@ -15,6 +15,7 @@ import { CloudStateService } from '../../erp/core/services/cloud-state.service';
 const HALAMAN_OWNER = '/dashboard/ringkasan-seluruh-outlet';
 
 const KUNCI_USERNAME = 'simfaskes.username';
+type AkunUji = { role: string; username: string; nama: string };
 function bacaUsernameTersimpan() {
   try { return localStorage.getItem(KUNCI_USERNAME) ?? ''; } catch { return ''; }
 }
@@ -44,6 +45,20 @@ function simpanUsername(ingat: boolean, userName: string) {
           <p role="status" class="alert alert-info alert-soft text-sm mt-5">Sesi Anda sudah berakhir. Silakan masuk kembali.</p>
         }
         @if (galat()) { <p role="alert" class="alert alert-error alert-soft text-sm mt-5">{{ galat() }}</p> }
+
+        @if (modeDev) {
+          <div class="mt-5 rounded-box border border-dashed border-primary/35 bg-primary/5 p-3">
+            <label for="akun-uji" class="block text-xs font-semibold text-primary">Login cepat untuk testing</label>
+            <p class="mt-0.5 text-[11px] text-base-content/60">Pilih role; username akan terisi otomatis. Kata sandi tetap dimasukkan manual.</p>
+            <select id="akun-uji" class="select select-sm select-bordered w-full mt-2" name="akunUji"
+              [(ngModel)]="akunUjiTerpilih" (ngModelChange)="pilihAkunUji($event)">
+              <option value="">Pilih role / akun test</option>
+              @for (akun of akunUji(); track akun.username) {
+                <option [value]="akun.username">{{ akun.role }} — {{ akun.nama }} ({{ akun.username }})</option>
+              }
+            </select>
+          </div>
+        }
 
         <form (ngSubmit)="kirim()" class="space-y-4 mt-6" novalidate>
           <div>
@@ -127,6 +142,24 @@ export class Login {
   protected readonly ikon = { Eye, EyeOff, Lock, Phone, User };
   protected readonly peran = PERAN;
   protected readonly modeDev = isDevMode();
+  /** Akun seeded yang boleh dipilih cepat saat testing lokal; password tidak pernah disimpan di frontend. */
+  protected readonly akunUji = computed<AkunUji[]>(() => {
+    if (this.outlet.modePortal()) return [
+      { role: 'Owner / Direktur', username: 'owner@klinik.id', nama: 'Owner Manajemen' },
+      { role: 'Super Admin', username: 'superadmin@klinik.id', nama: 'Super Admin' },
+      { role: 'HR', username: 'hr@klinik.id', nama: 'Manajemen SDM' },
+      { role: 'Keuangan', username: 'akunting@klinik.id', nama: 'Manajemen Keuangan' },
+      { role: 'Purchasing', username: 'purchasing@klinik.id', nama: 'Manajemen Pembelian' },
+    ];
+
+    if (this.outlet.info().jenis === 'apotek') return [
+      { role: 'Admin Cabang', username: 'admin', nama: 'Admin Apotek' },
+      { role: 'Petugas Apotek', username: 'apotek', nama: 'Petugas Apotek' },
+    ];
+
+    const roleKlinik = this.peran.filter((p) => p.id !== 'Owner' && p.id !== 'Apotek');
+    return roleKlinik.map((p) => ({ role: p.nama, username: p.username, nama: p.tugas }));
+  });
   /** Judul kartu: nama outlet server ini (mis. "Klinik Utama"), atau SIMKlinik di portal/mode gabungan. */
   protected readonly judul = computed(() => `Sistem ERP ${this.outlet.info().nama ?? 'SIMKlinik'}`);
   /** Panel "Hubungi admin klinik" (juga dibuka dari "Lupa sandi?"). */
@@ -151,6 +184,7 @@ export class Login {
   protected ingat = !!bacaUsernameTersimpan();
   protected userName = bacaUsernameTersimpan();
   protected password = '';
+  protected akunUjiTerpilih = '';
   protected otp = '';
   protected readonly perluOtp = signal(false);
   protected readonly lihat = signal(false);
@@ -174,6 +208,10 @@ export class Login {
     this.userName = username;
     this.galat.set('');
     this.kolomPassword()?.nativeElement.focus();
+  }
+
+  protected pilihAkunUji(username: string) {
+    if (username) this.pilihAkun(username);
   }
 
   protected async kirim() {
