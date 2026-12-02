@@ -99,9 +99,10 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    if (!OutletAktif.Gabungan && !OutletAktif.Portal)
+    if (!OutletAktif.Portal)
     {
-        // Database outlet dibuat dan diperbarui otomatis (erp_klinikutama, erp_klinikpratama, erp_apotek).
+        // Semua database lokal, termasuk mode gabungan, dibuat dan diperbarui otomatis.
+        // Portal pusat tidak memiliki database outlet sendiri.
         using var scope = app.Services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
     }
