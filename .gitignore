@@ -499,3 +499,8 @@ docs/Laporan_File_Proyek_SimFaskes_19-11-2026.pdf
 # Token sinkron cabang (rahasia, jangan di-commit)
 token-sinkron.json
 satusehat.json
+
+# State Cloud ERP bersifat mutable; hanya snapshot contoh yang masuk repository.
+erp-cloud/servercloud/backend/Data/*.json
+!erp-cloud/servercloud/backend/Data/cloud_state.example.json
+erp-cloud/servercloud/backend/Data/backups/

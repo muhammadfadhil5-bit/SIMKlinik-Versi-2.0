@@ -1,0 +1,22 @@
+{
+  "masterVersion": 1,
+  "brand": "ERP Klinik Demo",
+  "outlets": [],
+  "users": [],
+  "employees": [],
+  "schedules": [],
+  "attendanceLogs": [],
+  "leaveRequests": [],
+  "medicalCredentials": [],
+  "rolePermissions": [],
+  "inventoryItems": [],
+  "purchaseRequests": [],
+  "purchaseOrders": [],
+  "suppliers": [],
+  "cashBankAccounts": [],
+  "journals": [],
+  "promos": [],
+  "notifications": [],
+  "syncLogs": [],
+  "auditTrails": []
+}
