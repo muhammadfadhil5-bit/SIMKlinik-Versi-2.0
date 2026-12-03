@@ -1,4 +1,5 @@
 using System.Text;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -10,6 +11,30 @@ using SimFaskes.Api.Services;
 using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Pada Windows, host .NET dapat menambahkan Windows Event Log secara otomatis.
+// Akun pengembang biasa tidak selalu boleh menulis sumber ".NET Runtime"; kegagalan
+// provider itu sebelumnya memutus seluruh koneksi HTTP. Server lokal cukup mencatat
+// ke console (yang disimpan launcher pada .erp-run/logs), sehingga tidak bergantung
+// pada hak administrator Windows.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Logging.ClearProviders();
+    builder.Logging.AddSimpleConsole(options =>
+    {
+        options.SingleLine = true;
+        options.TimestampFormat = "HH:mm:ss ";
+    });
+}
+
+// Key Data Protection disimpan dekat runtime aplikasi, bukan di profil Windows global.
+// Server outlet dijalankan dari beberapa jendela/proses; key DPAPI profil yang berbeda
+// dapat membuat seluruh request terputus. Database klinik tidak ikut terpengaruh.
+var dataProtectionPath = Path.Combine(builder.Environment.ContentRootPath, "App_Data", "DataProtection-Keys");
+Directory.CreateDirectory(dataProtectionPath);
+builder.Services.AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath))
+    .SetApplicationName("SimFaskes");
 
 // ---------- Mode outlet (server lokal ERP) ----------
 // Kosong = mode gabungan seperti semula. Diisi lewat variabel lingkungan Outlet__Kode, dst. (lihat jalankan-erp.ps1).

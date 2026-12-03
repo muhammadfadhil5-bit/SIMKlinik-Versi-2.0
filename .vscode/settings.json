@@ -1,0 +1,22 @@
+{
+  "files.exclude": {
+    "**/.angular": true,
+    "**/node_modules": true,
+    "**/bin": true,
+    "**/obj": true,
+    "**/dist": true,
+    ".erp-db": true,
+    ".erp-run": true,
+    ".graph-indexer": true
+  },
+  "search.exclude": {
+    "**/.angular": true,
+    "**/node_modules": true,
+    "**/bin": true,
+    "**/obj": true,
+    "**/dist": true,
+    ".erp-db": true,
+    ".erp-run": true,
+    ".graph-indexer": true
+  }
+}

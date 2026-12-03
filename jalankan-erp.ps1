@@ -19,6 +19,7 @@
 param(
     [string]$ErpFolder = "C:\laragon\www\ERPKLINIKV1",
     [switch]$TanpaBuild,
+    [switch]$Restart,
     [int]$PortPortal = 4200
 )
 
@@ -34,27 +35,44 @@ $binDb = Split-Path $mariadb.FullName
 $folderDb = Join-Path $root ".erp-db"
 
 $portErp = @($PortPortal, 5180, 5181, 5182, 5183)
-# Proses Angular/Node yang baru berhenti kadang masih melepas socket beberapa detik.
+# Proses Angular/.NET yang baru berhenti kadang masih melepas socket beberapa detik.
 # Cek ulang sebentar supaya tidak gagal karena listener transien, lalu tampilkan proses pemiliknya bila memang bentrok.
 $pendengar = @()
 for ($coba = 0; $coba -lt 4; $coba++) {
-    $pendengar = @($portErp | ForEach-Object {
-        $port = $_
-        Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue |
-            ForEach-Object {
-                $proses = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue
-                [PSCustomObject]@{ Port = $port; Pid = $_.OwningProcess; Proses = $proses.ProcessName }
+    # Get-NetTCPConnection bisa tidak menampilkan proses dari sesi non-elevated.
+    # netstat tetap melihat listener sebenarnya, termasuk proses yang dibuat jendela launcher lain.
+    $pendengar = @(netstat -ano -p tcp | ForEach-Object {
+        if ($_ -match '^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING\s+(\d+)\s*$') {
+            $port = [int]$matches[1]
+            $pidProses = [int]$matches[2]
+            if ($portErp -contains $port) {
+                $proses = Get-Process -Id $pidProses -ErrorAction SilentlyContinue
+                [PSCustomObject]@{ Port = $port; Pid = $pidProses; Proses = $proses.ProcessName }
             }
+        }
     })
     if (-not $pendengar) { break }
     if ($coba -lt 3) { Start-Sleep -Seconds 1 }
 }
 if ($pendengar) {
-    $rincian = $pendengar | ForEach-Object { "port $($_.Port) (PID $($_.Pid), $($_.Proses))" }
-    throw "Port ERP masih dipakai: $($rincian -join '; '). Tutup proses tersebut, lalu jalankan ulang skrip."
+    $unik = @($pendengar | Sort-Object Port, Pid -Unique)
+    $rincian = $unik | ForEach-Object { "port $($_.Port) (PID $($_.Pid), $($_.Proses))" }
+    if (-not $Restart) {
+        Write-Host "ERP sudah berjalan: $($rincian -join '; ')." -ForegroundColor Yellow
+        Write-Host "  Portal pusat  : http://localhost:$PortPortal" -ForegroundColor Yellow
+        Write-Host "  Klinik Utama  : http://localhost:5181/staff/login" -ForegroundColor Yellow
+        Write-Host "  Klinik Pratama: http://localhost:5182/staff/login" -ForegroundColor Yellow
+        Write-Host "  Apotek        : http://localhost:5183/staff/login" -ForegroundColor Yellow
+        Write-Host "Untuk menjalankan ulang layanan web/API tanpa mematikan database: .\jalankan-erp.ps1 -Restart -TanpaBuild" -ForegroundColor DarkGray
+        return
+    }
+    Write-Host "Memulai ulang layanan ERP web/API..." -ForegroundColor Yellow
+    foreach ($p in $unik) { Stop-Process -Id $p.Pid -Force -ErrorAction Stop }
+    Start-Sleep -Seconds 2
 }
 
-if (-not (Test-Path (Join-Path $ErpFolder "servercloud\backend\sync-hub.mjs"))) {
+ $cloudBe = Join-Path $ErpFolder "servercloud\backend"
+if (-not (Test-Path (Join-Path $cloudBe "ServerCloud.Api.csproj"))) {
     throw "Repo ERP tidak ditemukan di $ErpFolder. Clone: git clone https://github.com/juraganjengkol99/ERPKLINIKV1.git $ErpFolder"
 }
 
@@ -66,23 +84,34 @@ if (-not $TanpaBuild) {
     Pop-Location
 
     Write-Host "2/3 Build API SimFaskes..." -ForegroundColor Cyan
-    dotnet build (Join-Path $root "backend\SimFaskes.Api") -c Release -o $api --nologo -v q
+    # Menjalankan ERP tidak perlu mengunduh paket lagi. Dependensi dipulihkan saat setup/update,
+    # sehingga server lokal tetap bisa hidup ketika internet atau VPS sedang putus.
+    dotnet build (Join-Path $root "backend\SimFaskes.Api") -c Release -o $api --no-restore --nologo -v q
     if ($LASTEXITCODE -ne 0) { throw "Build API gagal." }
     Copy-Item (Join-Path $root "backend\SimFaskes.Api\appsettings*.json") $api -Force
 
-    Write-Host "3/3 Pasang paket cloud ERP (sekali saja)..." -ForegroundColor Cyan
-    $cloudBe = Join-Path $ErpFolder "servercloud\backend"
-    if (-not (Test-Path (Join-Path $cloudBe "node_modules\mysql2")) -or -not (Test-Path (Join-Path $cloudBe "node_modules\ws"))) {
-        Push-Location $cloudBe
-        if (-not (Test-Path "package.json")) { npm init -y | Out-Null }
-        npm install mysql2 ws@8 --no-audit --no-fund
-        Pop-Location
-    }
+    Write-Host "3/3 Build Cloud ERP C#..." -ForegroundColor Cyan
+    dotnet build (Join-Path $cloudBe "ServerCloud.Api.csproj") -c Release --no-restore --nologo -v q
+    if ($LASTEXITCODE -ne 0) { throw "Build Cloud ERP C# gagal." }
 }
 
 function Jalankan($judul, $folder, $perintah) {
-    $isi = "`$host.UI.RawUI.WindowTitle = '$judul'; Set-Location '$folder'; $perintah"
-    Start-Process powershell -ArgumentList "-NoExit", "-Command", $isi | Out-Null
+    $folderLog = Join-Path $run "logs"
+    New-Item -ItemType Directory -Force $folderLog | Out-Null
+    $namaLog = ($judul -replace '[^A-Za-z0-9._-]', '_')
+    $fileLog = Join-Path $folderLog "$namaLog.log"
+    $fileMulai = Join-Path $folderLog "$namaLog.ps1"
+    # Jalankan melalui file .ps1 kecil agar tanda titik-koma di connection string dan token
+    # tidak rusak oleh parsing Start-Process. Semua output juga disimpan untuk diagnosis.
+    $isi = @"
+`$host.UI.RawUI.WindowTitle = '$judul'
+Set-Location '$folder'
+& {
+    $perintah
+} *>&1 | Tee-Object -FilePath '$fileLog' -Append
+"@
+    Set-Content -Path $fileMulai -Value $isi -Encoding utf8
+    Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $fileMulai) | Out-Null
 }
 
 # ---- Server database per cabang (MariaDB terpisah: folder data, port, dan jendela sendiri) ----
@@ -95,7 +124,9 @@ $serverDb = @(
 
 function Tunggu-Port($port, $detik) {
     for ($i = 0; $i -lt $detik * 2; $i++) {
-        if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { return $true }
+        # Get-NetTCPConnection kadang tidak melihat listener MariaDB dari sesi non-elevated.
+        # Tes TCP langsung bekerja untuk server lokal dan tidak bergantung pada izin inspeksi proses.
+        if (Test-NetConnection -ComputerName 127.0.0.1 -Port $port -InformationLevel Quiet -WarningAction SilentlyContinue) { return $true }
         Start-Sleep -Milliseconds 500
     }
     return $false
@@ -126,14 +157,14 @@ function Siapkan-ServerDb($s) {
         $isiIni = (Get-Content $ini -Raw) -replace '\[client\]', "bind-address=127.0.0.1`r`ncharacter-set-server=utf8mb4`r`ncollation-server=utf8mb4_unicode_ci`r`n[client]"
         Set-Content -Path $ini -Value $isiIni -Encoding ascii
     }
-    if (-not (Get-NetTCPConnection -LocalPort $s.Port -State Listen -ErrorAction SilentlyContinue)) {
+    if (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port $s.Port -InformationLevel Quiet -WarningAction SilentlyContinue)) {
         Jalankan "DB $($s.Judul) :$($s.Port)" $dir "& '$(Join-Path $binDb 'mariadbd.exe')' '--defaults-file=$ini' --console"
         if (-not (Tunggu-Port $s.Port 40)) { throw "Server database $($s.Judul) (port $($s.Port)) tidak menyala. Lihat jendela 'DB $($s.Judul)'." }
     }
     # Sekali saja: pindahkan database lama cabang ini dari MariaDB Laragon (3306). Database lama tidak dihapus.
     $penanda = Join-Path $dir ".data-lama-dipindah"
     if (-not (Test-Path $penanda)) {
-        if (-not (Get-NetTCPConnection -LocalPort 3306 -State Listen -ErrorAction SilentlyContinue)) {
+        if (-not (Test-NetConnection -ComputerName 127.0.0.1 -Port 3306 -InformationLevel Quiet -WarningAction SilentlyContinue)) {
             throw "Data lama $($s.Judul) ada di MariaDB Laragon (port 3306) yang sedang mati. Nyalakan Laragon (Start All) sekali ini saja supaya data dipindahkan, lalu jalankan ulang skrip ini."
         }
         if (Sql 3306 "SHOW DATABASES LIKE '$($s.Db)'") {
@@ -157,7 +188,13 @@ foreach ($s in $serverDb) { Siapkan-ServerDb $s }
 $portDb = @{}; foreach ($s in $serverDb) { $portDb[$s.Kunci] = $s.Port }
 
 Write-Host "Menyalakan server cloud ERP..." -ForegroundColor Green
-Jalankan "Cloud ERP API :5180" (Join-Path $ErpFolder "servercloud\backend") "`$env:DB_PORT='$($portDb['cloud'])'; node sync-hub.mjs"
+$stateCloudRuntime = Join-Path $run "cloud_state.dotnet.json"
+if (-not (Test-Path $stateCloudRuntime)) {
+    # Snapshot awal tetap berasal dari ERP Cloud; sesudah itu runtime menulis salinan
+    # lokalnya agar tidak berbenturan dengan izin folder repo Cloud.
+    Copy-Item (Join-Path $cloudBe "Data\cloud_state.dotnet.json") $stateCloudRuntime -Force
+}
+Jalankan "Cloud ERP API C# :5180" $cloudBe "`$env:ASPNETCORE_ENVIRONMENT='Development'; `$env:CloudState__Path='$stateCloudRuntime'; dotnet .\bin\Release\net10.0\ServerCloud.Api.dll --urls http://localhost:5180"
 
 $outlet = @(
     @{ Judul = "Klinik Utama :5181"; Port = 5181; Db = "erp_klinikutama"; Kode = "KLINIK01"; Erp = "klinikutama"; Nama = "Klinik Utama" },
@@ -201,7 +238,9 @@ foreach ($o in $outlet) {
     if ($t -and $t -notmatch '^[A-Za-z0-9_-]+$') { throw "Token $($o.Erp) di token-sinkron.json tidak valid (salin ulang dari ERP)." }
     if ($t) { Write-Host "  memakai token sinkron" -ForegroundColor DarkGray } else { Write-Host "  tanpa token sinkron (isi token-sinkron.json)" -ForegroundColor DarkYellow }
     $env_ = "`$env:ASPNETCORE_ENVIRONMENT='Development'; " +
-        "`$env:ConnectionStrings__Default='Server=127.0.0.1;Port=$($portDb[$o.Erp]);Database=$($o.Db);User=root;Password=;'; " +
+        # Instance MariaDB Laragon per outlet hanya menerima koneksi loopback lokal;
+        # nonaktifkan negosiasi TLS supaya MySqlConnector tidak mencoba kredensial Windows.
+        "`$env:ConnectionStrings__Default='Server=127.0.0.1;Port=$($portDb[$o.Erp]);Database=$($o.Db);User=root;Password=;SslMode=None;'; " +
         "`$env:Outlet__Kode='$($o.Kode)'; `$env:Outlet__ErpId='$($o.Erp)'; `$env:Outlet__ErpNama='$($o.Nama)'; " +
         "`$env:Outlet__CloudUrl='http://localhost:5180/api'; `$env:Outlet__PortalUrl='http://localhost:$PortPortal'; `$env:Outlet__WebRoot='$web'; " +
         "`$env:Outlet__SyncToken='$t'; " + (Env-SatuSehat $o.Erp)

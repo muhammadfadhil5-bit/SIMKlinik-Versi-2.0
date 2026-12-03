@@ -10,8 +10,39 @@ namespace SimFaskes.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(UserManager<AppUser> users, TokenService tokens) : ControllerBase
+public class AuthController(UserManager<AppUser> users, TokenService tokens, IConfiguration config, IHostEnvironment environment) : ControllerBase
 {
+    private static readonly (string UserName, string Nama, string Role)[] AkunSeed =
+    [
+        ("admin", "Admin Cabang", Roles.Admin),
+        ("pendaftaran", "Petugas Pendaftaran", Roles.Pendaftaran),
+        ("dokter", "Dokter", Roles.Dokter),
+        ("perawat", "Perawat", Roles.Perawat),
+        ("farmasi", "Petugas Farmasi", Roles.Farmasi),
+        ("kasir", "Kasir", Roles.Kasir),
+        ("kepala", "Kepala Klinik", Roles.KepalaKlinik),
+        ("apotek", "Petugas Apotek", Roles.Apotek),
+    ];
+
+    // GET /api/auth/akun-uji -> hanya server Development; membantu demo tanpa menyimpan password di bundle Angular.
+    [HttpGet("akun-uji")]
+    [AllowAnonymous]
+    public async Task<ActionResult<List<AkunUjiLoginDto>>> AkunUji()
+    {
+        if (!environment.IsDevelopment()) return NotFound();
+        var password = config["Seed:DefaultPassword"];
+        if (string.IsNullOrWhiteSpace(password)) return NotFound();
+
+        var hasil = new List<AkunUjiLoginDto>();
+        foreach (var akun in AkunSeed)
+        {
+            var user = await users.FindByNameAsync(akun.UserName);
+            if (user is not null && user.Aktif && await users.CheckPasswordAsync(user, password))
+                hasil.Add(new AkunUjiLoginDto(akun.Role, akun.UserName, akun.Nama, password));
+        }
+        return Ok(hasil);
+    }
+
     // POST /api/auth/login  -> tukar username (atau email) + password jadi token
     [HttpPost("login")]
     [AllowAnonymous]

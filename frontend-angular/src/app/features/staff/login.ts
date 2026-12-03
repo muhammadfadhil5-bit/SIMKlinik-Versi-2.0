@@ -1,13 +1,12 @@
 import { Component, ElementRef, computed, effect, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Eye, EyeOff, Lock, LucideAngularModule, Phone, User } from 'lucide-angular';
+import { ChevronDown, Eye, EyeOff, Lock, LucideAngularModule, Phone, User } from 'lucide-angular';
 import { HttpClient } from '@angular/common/http';
 import { ApiError } from '../../core/api';
 import { Auth, tujuanSetelahMasuk } from '../../core/auth';
 import { Outlet, SLUG_CABANG } from '../../core/outlet';
 import { CABANG } from '../../data/cabang';
-import { PERAN } from '../../data/klinik-data';
 import { UserOutlet } from '../../erp/core/models/erp.models';
 import { CloudStateService } from '../../erp/core/services/cloud-state.service';
 
@@ -15,7 +14,8 @@ import { CloudStateService } from '../../erp/core/services/cloud-state.service';
 const HALAMAN_OWNER = '/dashboard/ringkasan-seluruh-outlet';
 
 const KUNCI_USERNAME = 'simfaskes.username';
-type AkunUji = { role: string; username: string; nama: string };
+/** Hanya dikirim endpoint development; tidak pernah diaktifkan pada build produksi. */
+type AkunUji = { role: string; username: string; nama: string; password: string };
 function bacaUsernameTersimpan() {
   try { return localStorage.getItem(KUNCI_USERNAME) ?? ''; } catch { return ''; }
 }
@@ -46,27 +46,40 @@ function simpanUsername(ingat: boolean, userName: string) {
         }
         @if (galat()) { <p role="alert" class="alert alert-error alert-soft text-sm mt-5">{{ galat() }}</p> }
 
-        @if (modeDev) {
-          <div class="mt-5 rounded-box border border-dashed border-primary/35 bg-primary/5 p-3">
-            <label for="akun-uji" class="block text-xs font-semibold text-primary">Login cepat untuk testing</label>
-            <p class="mt-0.5 text-[11px] text-base-content/60">Pilih role; username akan terisi otomatis. Kata sandi tetap dimasukkan manual.</p>
-            <select id="akun-uji" class="select select-sm select-bordered w-full mt-2" name="akunUji"
-              [(ngModel)]="akunUjiTerpilih" (ngModelChange)="pilihAkunUji($event)">
-              <option value="">Pilih role / akun test</option>
-              @for (akun of akunUji(); track akun.username) {
-                <option [value]="akun.username">{{ akun.role }} — {{ akun.nama }} ({{ akun.username }})</option>
-              }
-            </select>
-          </div>
-        }
-
         <form (ngSubmit)="kirim()" class="space-y-4 mt-6" novalidate>
           <div>
             <label for="userName" class="block text-xs font-semibold mb-1.5">Email atau Username</label>
-            <label class="input w-full">
-              <lucide-icon [img]="ikon.User" class="size-4 opacity-60" />
-              <input id="userName" class="grow" name="userName" [(ngModel)]="userName" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus />
-            </label>
+            <div class="relative">
+              <label class="input w-full">
+                <lucide-icon [img]="ikon.User" class="size-4 shrink-0 opacity-60" />
+                <input #kolomUserName id="userName" class="grow min-w-0 pr-8" name="userName" [(ngModel)]="userName" autocomplete="off" autocapitalize="none" spellcheck="false" autofocus />
+              </label>
+              @if (modeDev) {
+                <button type="button" class="btn btn-ghost btn-sm btn-square absolute right-1 top-1/2 -translate-y-1/2"
+                  aria-label="Pilih akun testing" [attr.aria-expanded]="akunUjiTerbuka()" (click)="akunUjiTerbuka.set(!akunUjiTerbuka())">
+                  <lucide-icon [img]="ikon.ChevronDown" class="size-4 transition-transform" [class.rotate-180]="akunUjiTerbuka()" />
+                </button>
+                @if (akunUjiTerbuka()) {
+                  <div id="akun-uji" role="listbox" class="absolute z-20 mt-1 max-h-64 w-full overflow-y-auto rounded-box border border-base-300 bg-base-100 p-1 shadow-lg">
+                    @if (!akunUji().length) {
+                      <p class="px-3 py-2 text-xs text-base-content/55">Akun testing sedang dimuat…</p>
+                    }
+                    @for (akun of akunUji(); track akun.username) {
+                      <button type="button" role="option" class="btn btn-ghost btn-sm h-auto w-full justify-start px-3 py-2 text-left normal-case"
+                        (click)="pilihAkunUji(akun.username)">
+                        <span class="min-w-0">
+                          <span class="block truncate font-semibold">{{ akun.role }}</span>
+                          <span class="block truncate text-[11px] font-normal opacity-60">{{ akun.nama }} · {{ akun.username }}</span>
+                        </span>
+                      </button>
+                    }
+                  </div>
+                }
+              }
+            </div>
+            @if (modeDev) {
+              <p class="mt-1 text-[11px] text-base-content/55">Pilih akun untuk mengisi username dan kata sandi testing otomatis.</p>
+            }
           </div>
 
           <div>
@@ -136,30 +149,14 @@ export class Login {
   private readonly router = inject(Router);
   private readonly erp = inject(CloudStateService);
   private readonly http = inject(HttpClient);
+  private readonly kolomUserName = viewChild<ElementRef<HTMLInputElement>>('kolomUserName');
   private readonly kolomPassword = viewChild<ElementRef<HTMLInputElement>>('kolomPassword');
 
   private readonly panelBantuan = viewChild<ElementRef<HTMLElement>>('panelBantuan');
-  protected readonly ikon = { Eye, EyeOff, Lock, Phone, User };
-  protected readonly peran = PERAN;
+  protected readonly ikon = { ChevronDown, Eye, EyeOff, Lock, Phone, User };
   protected readonly modeDev = isDevMode();
-  /** Akun seeded yang boleh dipilih cepat saat testing lokal; password tidak pernah disimpan di frontend. */
-  protected readonly akunUji = computed<AkunUji[]>(() => {
-    if (this.outlet.modePortal()) return [
-      { role: 'Owner / Direktur', username: 'owner@klinik.id', nama: 'Owner Manajemen' },
-      { role: 'Super Admin', username: 'superadmin@klinik.id', nama: 'Super Admin' },
-      { role: 'HR', username: 'hr@klinik.id', nama: 'Manajemen SDM' },
-      { role: 'Keuangan', username: 'akunting@klinik.id', nama: 'Manajemen Keuangan' },
-      { role: 'Purchasing', username: 'purchasing@klinik.id', nama: 'Manajemen Pembelian' },
-    ];
-
-    if (this.outlet.info().jenis === 'apotek') return [
-      { role: 'Admin Cabang', username: 'admin', nama: 'Admin Apotek' },
-      { role: 'Petugas Apotek', username: 'apotek', nama: 'Petugas Apotek' },
-    ];
-
-    const roleKlinik = this.peran.filter((p) => p.id !== 'Owner' && p.id !== 'Apotek');
-    return roleKlinik.map((p) => ({ role: p.nama, username: p.username, nama: p.tugas }));
-  });
+  /** Daftar hanya diambil dari endpoint khusus development, bukan disimpan dalam bundle produksi. */
+  protected readonly akunUji = signal<AkunUji[]>([]);
   /** Judul kartu: nama outlet server ini (mis. "Klinik Utama"), atau SIMKlinik di portal/mode gabungan. */
   protected readonly judul = computed(() => `Sistem ERP ${this.outlet.info().nama ?? 'SIMKlinik'}`);
   /** Panel "Hubungi admin klinik" (juga dibuka dari "Lupa sandi?"). */
@@ -184,7 +181,7 @@ export class Login {
   protected ingat = !!bacaUsernameTersimpan();
   protected userName = bacaUsernameTersimpan();
   protected password = '';
-  protected akunUjiTerpilih = '';
+  protected readonly akunUjiTerbuka = signal(false);
   protected otp = '';
   protected readonly perluOtp = signal(false);
   protected readonly lihat = signal(false);
@@ -202,6 +199,14 @@ export class Login {
       const u = this.auth.user();
       if (!this.auth.memuat() && u) this.router.navigateByUrl(tujuanSetelahMasuk(u, this.outlet.modeOutlet()), { replaceUrl: true });
     });
+
+    // Ketika konfigurasi outlet selesai dimuat, ambil akun seed server tersebut.
+    effect(() => {
+      if (!this.modeDev) return;
+      const portal = this.outlet.modePortal();
+      this.outlet.info();
+      this.muatAkunUji(portal);
+    });
   }
 
   protected pilihAkun(username: string) {
@@ -211,7 +216,29 @@ export class Login {
   }
 
   protected pilihAkunUji(username: string) {
-    if (username) this.pilihAkun(username);
+    const akun = this.akunUji().find((item) => item.username === username);
+    if (!akun) return;
+    this.userName = akun.username;
+    this.password = akun.password;
+    // `ngModel` memperbarui model, tetapi browser/password-manager kadang menimpa tampilan input
+    // username setelah menu ditutup. Samakan kembali nilai DOM pada siklus render berikutnya.
+    queueMicrotask(() => {
+      const kolom = this.kolomUserName()?.nativeElement;
+      if (kolom) kolom.value = akun.username;
+    });
+    this.akunUjiTerbuka.set(false);
+    this.galat.set('');
+  }
+
+  private muatAkunUji(portal: boolean) {
+    const url = portal ? `${this.erp.apiBase}/auth/akun-uji` : '/api/auth/akun-uji';
+    this.http.get<AkunUji[]>(url).subscribe({
+      next: (akun) => {
+        this.akunUji.set(akun);
+      },
+      // Endpoint ini memang tidak ada di produksi; form login normal tetap berjalan.
+      error: () => this.akunUji.set([]),
+    });
   }
 
   protected async kirim() {

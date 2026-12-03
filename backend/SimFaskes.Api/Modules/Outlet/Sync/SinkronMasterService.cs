@@ -115,6 +115,7 @@ public class SinkronMasterService(IServiceScopeFactory scopes, IHttpClientFactor
             if (data.Tariffs is not null && !OutletAktif.Apotek) ringkas.Add(await TerapkanTarifPusatAsync(db, facilityId, data.Tariffs, stop));
             if (data.Inventory is not null) ringkas.Add($"obat diperbarui {await TerapkanObatAsync(db, facilityId, data.Inventory, stop)}");
             if (data.Doctors is not null && !OutletAktif.Apotek) ringkas.Add($"dokter diperbarui {await TerapkanDokterAsync(db, facilityId, data.Doctors, stop)}");
+            if (data.Schedules is not null && !OutletAktif.Apotek) ringkas.Add($"jadwal praktik diperbarui {await TerapkanJadwalPraktikAsync(db, facilityId, data.Schedules, stop)}");
             if (data.Promos is not null) ringkas.Add($"promo {await TerapkanPromoAsync(db, facilityId, data.Promos, stop)}");
             if (data.Transfers is not null) ringkas.Add($"transfer stok {await TerapkanTransferAsync(db, facilityId, data.Transfers, stop)}");
             if (data.StockRequests is not null) { var n = await TerapkanStatusPermintaanAsync(db, facilityId, data.StockRequests, stop); if (n > 0) ringkas.Add($"status permintaan stok {n}"); }
@@ -499,6 +500,54 @@ public class SinkronMasterService(IServiceScopeFactory scopes, IHttpClientFactor
         return berubah;
     }
 
+    // Jadwal HR pusat menjadi sumber tambahan untuk cabang. Baris dokter+poli yang sama
+    // diperbarui, baris lokal lain dibiarkan agar konfigurasi cabang tidak hilang.
+    private static async Task<int> TerapkanJadwalPraktikAsync(AppDbContext db, int facilityId, List<JadwalErp> pusat, CancellationToken stop)
+    {
+        var dokter = await db.Dokter.Where(x => x.FacilityId == facilityId).ToListAsync(stop);
+        var poli = await db.Poli.Where(x => x.FacilityId == facilityId).ToListAsync(stop);
+        var jadwal = await db.JadwalPraktik.Where(x => x.FacilityId == facilityId).ToListAsync(stop);
+        var berubah = 0;
+        foreach (var sumber in pusat.Where(x => x.Aktif && !string.IsNullOrWhiteSpace(x.StaffName) && !string.IsNullOrWhiteSpace(x.Poli)))
+        {
+            var d = dokter.FirstOrDefault(x => KunciNamaDokter(x.Nama) == KunciNamaDokter(sumber.StaffName!));
+            var p = poli.FirstOrDefault(x => string.Equals(x.Nama, sumber.Poli, StringComparison.OrdinalIgnoreCase));
+            if (d is null || p is null) continue;
+            var hari = HariPraktik(sumber.Day);
+            var (mulai, selesai) = JamPraktik(sumber.Shift);
+            var slot = SlotJam.Buat(mulai, selesai, 30);
+            if (hari.Length == 0 || slot.Count == 0) continue;
+            var x = jadwal.FirstOrDefault(x => x.DokterId == d.Id && x.PoliId == p.Id);
+            if (x is null)
+            {
+                x = new JadwalPraktik { FacilityId = facilityId, DokterId = d.Id, PoliId = p.Id };
+                db.JadwalPraktik.Add(x); jadwal.Add(x);
+            }
+            var hariTeks = string.Join(',', hari);
+            var slotTeks = string.Join(',', slot);
+            if (x.Hari == hariTeks && x.Slot == slotTeks && x.JamMulai == mulai && x.JamSelesai == selesai && x.Aktif) continue;
+            x.Hari = hariTeks; x.Slot = slotTeks; x.JamMulai = mulai; x.JamSelesai = selesai; x.LamaSlotMenit = 30; x.Aktif = true;
+            berubah++;
+        }
+        if (berubah > 0) await db.SaveChangesAsync(stop);
+        return berubah;
+    }
+
+    private static int[] HariPraktik(string? hari)
+    {
+        var teks = (hari ?? "").ToLowerInvariant();
+        var nama = new Dictionary<string, int> { ["minggu"] = 0, ["senin"] = 1, ["selasa"] = 2, ["rabu"] = 3, ["kamis"] = 4, ["jumat"] = 5, ["sabtu"] = 6 };
+        var cocok = nama.Where(x => teks.Contains(x.Key)).Select(x => x.Value).Order().ToArray();
+        if (cocok.Length == 2 && teks.Contains('-')) return Enumerable.Range(cocok[0], cocok[1] - cocok[0] + 1).ToArray();
+        return cocok;
+    }
+
+    private static (string Mulai, string Selesai) JamPraktik(string? shift)
+    {
+        var waktu = System.Text.RegularExpressions.Regex.Matches(shift ?? "", @"\b\d{1,2}:\d{2}\b").Select(x => x.Value.Replace(':', '.')).ToArray();
+        return waktu.Length >= 2 ? (waktu[0], waktu[1]) : ("08.00", "12.00");
+    }
+
     /// <summary>
     /// Reset password oleh SuperAdmin pusat untuk akun dari HR (termasuk Admin cabang). Pusat mengirim HASH password sementara
     /// (format ASP.NET Identity v3), bukan password asli; akun wajib ganti password saat login berikutnya. Tiap perintah diterapkan sekali.
@@ -537,6 +586,7 @@ public class SinkronMasterService(IServiceScopeFactory scopes, IHttpClientFactor
         [property: JsonPropertyName("tariffs")] List<TarifErp>? Tariffs,
         [property: JsonPropertyName("inventory")] List<ObatErp>? Inventory,
         [property: JsonPropertyName("doctors")] List<DokterErp>? Doctors,
+        [property: JsonPropertyName("schedules")] List<JadwalErp>? Schedules,
         [property: JsonPropertyName("promos")] List<PromoErp>? Promos = null,
         [property: JsonPropertyName("transfers")] List<TransferErp>? Transfers = null,
         [property: JsonPropertyName("stockRequests")] List<PermintaanErp>? StockRequests = null,
@@ -614,6 +664,16 @@ public class SinkronMasterService(IServiceScopeFactory scopes, IHttpClientFactor
         [property: JsonPropertyName("outlet")] string? Outlet,
         [property: JsonPropertyName("outlets")] List<string>? Outlets,
         [property: JsonPropertyName("active")] bool Active);
+
+    private record JadwalErp(
+        [property: JsonPropertyName("staffName")] string? StaffName,
+        [property: JsonPropertyName("poli")] string? Poli,
+        [property: JsonPropertyName("day")] string? Day,
+        [property: JsonPropertyName("shift")] string? Shift,
+        [property: JsonPropertyName("status")] string? Status)
+    {
+        [JsonIgnore] public bool Aktif => !string.Equals(Status, "Nonaktif", StringComparison.OrdinalIgnoreCase);
+    }
 
     private record ResetErp(
         [property: JsonPropertyName("id")] string? Id,
